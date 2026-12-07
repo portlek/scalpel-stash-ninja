@@ -9,14 +9,16 @@
  *   node scripts/build-icons.ts [league ...]
  *
  * Without arguments it reads every softcore economy league poe.ninja lists,
- * so items that only one league trades are still covered.
+ * so items that only one league trades are still covered. Items already in
+ * icons.json are kept even when poe.ninja no longer lists them (it drops
+ * items nobody traded lately); their prices then come back when they do.
  */
 
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
-import { distance, SIG, signature, toBase64 } from '../src/signature.ts'
+import { distance, fromBase64, SIG, signature, toBase64 } from '../src/signature.ts'
 
 const NINJA = 'https://poe.ninja/poe2/api'
 const CDN = 'https://web.poecdn.com'
@@ -116,6 +118,19 @@ async function main(): Promise<void> {
     )
   }
 
+  // Keep what earlier builds found and poe.ninja no longer lists.
+  const file = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'data', 'icons.json')
+  let kept = 0
+  if (existsSync(file)) {
+    const old = JSON.parse(readFileSync(file, 'utf-8')) as { groups: { names: string[]; w: number; h: number; sig: string }[] }
+    for (const g of old.groups) {
+      const names = g.names.filter((n) => !byName.has(n))
+      if (!names.length) continue
+      kept += names.length
+      groups.push({ names, w: g.w, h: g.h, sig: fromBase64(g.sig) })
+    }
+  }
+
   // Different files that look the same are one group: the plugin cannot tell them apart.
   groups.sort((a, b) => a.names[0].localeCompare(b.names[0]))
   const merged: typeof groups = []
@@ -132,11 +147,10 @@ async function main(): Promise<void> {
     size: SIG,
     groups: merged.map((g) => ({ names: g.names, w: g.w, h: g.h, sig: toBase64(g.sig) })),
   }
-  const file = join(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'data', 'icons.json')
   mkdirSync(dirname(file), { recursive: true })
   writeFileSync(file, `${JSON.stringify(out, null, 1)}\n`)
   const shared = merged.filter((g) => g.names.length > 1)
-  console.log(`${byName.size} items, ${merged.length} icons (${shared.length} shared by several items) → ${file}`)
+  console.log(`${byName.size} items listed, ${kept} kept from the last build, ${merged.length} icons (${shared.length} shared by several items) → ${file}`)
 }
 
 await main()

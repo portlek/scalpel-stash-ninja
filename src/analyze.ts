@@ -30,6 +30,8 @@ export interface StashItem {
   /** Match details, for the debug log. */
   best: number
   second: number
+  /** Distance ratio to the nearest lookalike, on the pixels they differ in. */
+  apart: number
   nearest: string
 }
 
@@ -58,7 +60,7 @@ export async function analyze(
   const items = await Promise.all(
     boxes.map(async (box): Promise<StashItem> => {
       const id = identify(img, box, cell, icons)
-      const base = { box, best: id.best, second: id.second, nearest: id.nearest.names.join(' / ') }
+      const base = { box, best: id.best, second: id.second, apart: id.apart, nearest: id.nearest.names.join(' / ') }
       if (!id.group) return { ...base, status: 'unknown', names: [], count: 1, each: null, total: null }
       const count = await readCount(img, box, read)
       const names = id.group.names
@@ -70,7 +72,7 @@ export async function analyze(
   )
   for (const it of items) {
     const at = `${it.box.x},${it.box.y}`
-    const score = `d ${it.best.toFixed(1)}/${it.second.toFixed(1)}`
+    const score = `d ${it.best.toFixed(1)}/${it.second.toFixed(1)} apart ${it.apart.toFixed(2)}`
     if (it.status === 'unknown') log.push(`${at} unknown (${score}, nearest ${it.nearest})`)
     else log.push(`${at} ${it.count}x ${it.names.join(' / ')} ${it.status} ${it.each?.toFixed(3) ?? '-'} ${book.base} (${score})`)
   }
@@ -82,6 +84,9 @@ export interface Summary {
   /** Part of `total` from ambiguous items (a lower bound for them). */
   ambiguous: number
   priced: number
+  /** Recognised, but poe.ninja has no price for them. */
+  unpriced: number
+  /** Not recognised (not an exchange item, or no confident match). */
   unknown: number
   /** Priced items, one entry per item (its stacks added up), most valuable first. */
   top: ItemTotal[]
@@ -111,7 +116,8 @@ export function summarize(items: StashItem[]): Summary {
     total: valued.reduce((s, i) => s + (i.total ?? 0), 0),
     ambiguous: valued.filter((i) => i.status === 'ambiguous').reduce((s, i) => s + (i.total ?? 0), 0),
     priced: valued.length,
-    unknown: items.length - valued.length,
+    unpriced: items.filter((i) => i.status === 'unpriced').length,
+    unknown: items.filter((i) => i.status === 'unknown').length,
     top: [...byItem.values()].sort((a, b) => b.total - a.total),
   }
 }

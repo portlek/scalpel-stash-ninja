@@ -2,7 +2,7 @@
  *  bundled icon signatures (src/data/icons.json). */
 
 import type { Box } from './detect'
-import { distance, fromBase64, type Rgba, signature } from './signature'
+import { differences, distance, fromBase64, type Rgba, signature } from './signature'
 
 export interface IconGroup {
   /** Every item drawn with this icon (usually one; Greater and Perfect
@@ -29,6 +29,11 @@ export function loadIcons(file: IconFile): IconGroup[] {
 export const CLOSE = { distance: 16, ratio: 1.4 }
 /** A looser match that stands far apart from every other icon. */
 export const CLEAR = { distance: 22, ratio: 2.2 }
+/** A lookalike match: no farther than CLEAR, and on the pixels where the best
+ *  icon differs from each close runner-up (its glyph, its tint), the cell is
+ *  this many times closer to the best one. Runner-ups count while within
+ *  CLEAR.ratio of the best; `share` is the part of the icon compared. */
+export const LOOKALIKE = { ratio: 1.4, share: 0.25 }
 /** Icons refined with small shifts after the first pass. */
 const SHORTLIST = 6
 /** Shifts tried, in frame px, to line the cell up with the icon. */
@@ -40,13 +45,20 @@ export interface Identified {
   /** Distance to the best icon, and to the runner-up. */
   best: number
   second: number
+  /** How far apart from its nearest lookalike (see LOOKALIKE). */
+  apart: number
   /** Best icon even when rejected (for the debug log). */
   nearest: IconGroup
 }
 
-export function accepted(best: number, second: number): boolean {
+/** `apart`: how many times closer the cell is to the best icon than to its
+ *  nearest lookalike, on the pixels where the two differ. */
+export function accepted(best: number, second: number, apart = 0): boolean {
   const ratio = best > 0 ? second / best : Infinity
-  return (best <= CLOSE.distance && ratio >= CLOSE.ratio) || (best <= CLEAR.distance && ratio >= CLEAR.ratio)
+  return (
+    (best <= CLOSE.distance && ratio >= CLOSE.ratio) ||
+    (best <= CLEAR.distance && (ratio >= CLEAR.ratio || apart >= LOOKALIKE.ratio))
+  )
 }
 
 /** The icon of the item in `box`. `cell` is the side of a plain stash cell:
@@ -62,7 +74,7 @@ export function identify(img: Rgba, box: Box, cell: number, icons: IconGroup[]):
   const ix = Math.round(box.x + (box.w - iw) / 2)
   const iy = Math.round(box.y + (box.h - ih) / 2)
   const candidates = icons.filter((g) => g.w === w && g.h === h)
-  if (!candidates.length) return { group: null, best: Infinity, second: Infinity, nearest: icons[0] }
+  if (!candidates.length) return { group: null, best: Infinity, second: Infinity, apart: 0, nearest: icons[0] }
 
   const base = signature(img, ix, iy, iw, ih)
   const shortlist = candidates
@@ -75,9 +87,28 @@ export function identify(img: Rgba, box: Box, cell: number, icons: IconGroup[]):
     for (let dx = -SHIFT; dx <= SHIFT; dx++) sigs.push(dx || dy ? signature(img, ix + dx, iy + dy, iw, ih) : base)
   }
   const scored = shortlist
-    .map(({ g }) => ({ g, d: Math.min(...sigs.map((s) => distance(s, g.sig))) }))
+    .map(({ g }) => {
+      let d = Infinity
+      let at = base
+      for (const s of sigs) {
+        const ds = distance(s, g.sig)
+        if (ds < d) {
+          d = ds
+          at = s
+        }
+      }
+      return { g, d, at }
+    })
     .sort((a, b) => a.d - b.d)
   const best = scored[0]
   const second = scored[1]?.d ?? Infinity
-  return { group: accepted(best.d, second) ? best.g : null, best: best.d, second, nearest: best.g }
+  // Against each close runner-up, on the pixels the two icons differ in.
+  let apart = Infinity
+  for (const other of scored.slice(1)) {
+    if (other.d >= best.d * CLEAR.ratio) continue
+    const mask = differences(best.g.sig, other.g.sig, LOOKALIKE.share)
+    const near = distance(best.at, best.g.sig, mask)
+    apart = Math.min(apart, near > 0 ? distance(best.at, other.g.sig, mask) / near : Infinity)
+  }
+  return { group: accepted(best.d, second, apart) ? best.g : null, best: best.d, second, apart, nearest: best.g }
 }

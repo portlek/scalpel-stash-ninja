@@ -72,29 +72,41 @@ export function compared(i: number, j: number): boolean {
  *  so colour counts double. */
 const CHROMA = 2
 
-/** Root-mean-square difference over the compared pixels (0 = equal), in an
- *  opponent colour space: brightness, red-green and yellow-blue. */
-export function distance(a: Uint8Array, b: Uint8Array): number {
+/** Squared difference of pixel `k` of two signatures, in an opponent colour
+ *  space: brightness, red-green and yellow-blue. */
+function pixelDiff(a: Uint8Array, b: Uint8Array, k: number): number {
+  const o = k * 3
+  const dy = (a[o] + a[o + 1] + a[o + 2] - b[o] - b[o + 1] - b[o + 2]) / 3
+  const d1 = a[o] - a[o + 1] - (b[o] - b[o + 1])
+  const d2 = (a[o] + a[o + 1]) / 2 - a[o + 2] - ((b[o] + b[o + 1]) / 2 - b[o + 2])
+  return dy * dy + CHROMA * (d1 * d1 + d2 * d2)
+}
+
+/** Root-mean-square difference over the compared pixels (0 = equal), or
+ *  over only the pixels `mask` holds. */
+export function distance(a: Uint8Array, b: Uint8Array, mask?: boolean[]): number {
   let sum = 0
   let n = 0
   for (let j = 0; j < SIG; j++) {
     for (let i = 0; i < SIG; i++) {
-      if (!compared(i, j)) continue
-      const o = (j * SIG + i) * 3
-      const ar = a[o]
-      const ag = a[o + 1]
-      const ab = a[o + 2]
-      const br = b[o]
-      const bg = b[o + 1]
-      const bb = b[o + 2]
-      const dy = (ar + ag + ab - br - bg - bb) / 3
-      const d1 = ar - ag - (br - bg)
-      const d2 = (ar + ag) / 2 - ab - ((br + bg) / 2 - bb)
-      sum += dy * dy + CHROMA * (d1 * d1 + d2 * d2)
+      const k = j * SIG + i
+      if (!compared(i, j) || (mask && !mask[k])) continue
+      sum += pixelDiff(a, b, k)
       n++
     }
   }
-  return Math.sqrt(sum / n)
+  return n ? Math.sqrt(sum / n) : 0
+}
+
+/** The compared pixels where icons `a` and `b` differ most: the top `share`
+ *  of them. Runes, soul cores and essences of one family share most of their
+ *  picture and differ in a small glyph or tint; this is where. */
+export function differences(a: Uint8Array, b: Uint8Array, share: number): boolean[] {
+  const diffs: number[] = []
+  for (let k = 0; k < SIG * SIG; k++) diffs.push(compared(k % SIG, Math.floor(k / SIG)) ? pixelDiff(a, b, k) : -1)
+  const ranked = diffs.filter((d) => d >= 0).sort((x, y) => y - x)
+  const cut = ranked[Math.floor(ranked.length * share)]
+  return diffs.map((d) => d > 0 && d >= cut)
 }
 
 export function toBase64(sig: Uint8Array): string {

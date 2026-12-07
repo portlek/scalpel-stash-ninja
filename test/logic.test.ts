@@ -85,6 +85,10 @@ describe('icons', () => {
     expect(accepted(12, 15)).toBe(false) // too close to the runner-up
     expect(accepted(20, 50)).toBe(true) // far from every other icon
     expect(accepted(30, 90)).toBe(false) // too far from everything
+    // A lookalike (rune, soul core): close runner-up, but its glyph tells them apart.
+    expect(accepted(19, 22, 1.6)).toBe(true)
+    expect(accepted(19, 22, 1.1)).toBe(false)
+    expect(accepted(25, 30, 3)).toBe(false) // still too far
   })
 })
 
@@ -98,6 +102,7 @@ describe('summary', () => {
     total,
     best: 0,
     second: 0,
+    apart: 0,
     nearest: name,
   })
 
@@ -106,7 +111,8 @@ describe('summary', () => {
     expect(s.total).toBe(15)
     expect(s.ambiguous).toBe(5)
     expect(s.priced).toBe(2)
-    expect(s.unknown).toBe(2)
+    expect(s.unpriced).toBe(1)
+    expect(s.unknown).toBe(1)
     expect(s.top.map((i) => i.total)).toEqual([10, 5])
   })
 

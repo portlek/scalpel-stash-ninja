@@ -139,7 +139,12 @@ function renderSummary(items: StashItem[], s: Summary, width: number, height: nu
   const head: Row[] = [
     { text: `Stash Ninja · ${opt.caption}`, color: COLOR.dim, bold: false, size: Math.round(size * 0.85) },
     { text: `Total ${total}`, color: COLOR.rich, bold: true, size: Math.round(size * 1.15) },
-    { text: `${s.priced} priced · ${s.unknown} not recognised`, color: COLOR.dim, bold: false, size },
+    {
+      text: [`${s.priced} priced`, s.unpriced && `${s.unpriced} no price`, s.unknown && `${s.unknown} not recognised`].filter(Boolean).join(' · '),
+      color: COLOR.dim,
+      bold: false,
+      size,
+    },
   ]
   const shown = s.top.slice(0, TOP)
   const list: Row[] = shown.map((t) => {

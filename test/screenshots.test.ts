@@ -1,5 +1,6 @@
 /**
- * End-to-end check on saved stash screenshots (PoE2, 2560x1440): finding the
+ * End-to-end check on saved stash screenshots (PoE2, 2560x1440; a regular tab,
+ * the essence tab and pages of the runes tab): finding the
  * items, recognising their icons, reading stack sizes with tesseract, and
  * pricing them from a saved poe.ninja snapshot (Runes of Aldur).
  * Writes each screenshot with the labels drawn on it, and a log, to test-output/.
@@ -143,5 +144,69 @@ describe('essence tab', () => {
     // Lesser essences poe.ninja does not track must not be passed off as others.
     expect(named.has('63,243')).toBe(false)
     expect(named.size).toBeGreaterThanOrEqual(28)
+  }, 120_000)
+})
+
+/** "count x name" by "x,y" of the box, for recognised items. */
+const byPlace = (a: Analysis) =>
+  new Map(a.items.filter((i) => i.status !== 'unknown').map((i) => [`${i.box.x},${i.box.y}`, `${i.count}x ${i.names.join(' / ')}`]))
+
+describe('rune tab', () => {
+  it('tells runes apart by their glyph', async () => {
+    const { a } = await run('runes-tab')
+    expect(a.items.length).toBe(33)
+    const named = byPlace(a)
+    expect(named.get('132,317')).toBe('2x Desert Rune')
+    expect(named.get('213,316')).toBe('14x Greater Desert Rune')
+    expect(named.get('132,407')).toBe('2x Iron Rune')
+    expect(named.get('213,406')).toBe('7x Greater Iron Rune')
+    expect(named.get('492,316')).toBe('13x Greater Glacial Rune')
+    expect(named.get('492,677')).toBe('1x Greater Ward Rune')
+    expect(named.get('50,496')).toBe('1x Lesser Rebirth Rune')
+    expect(named.get('500,875')).toBe("1x The Greatwolf's Rune of Willpower")
+    // Lesser Glacial Rune: poe.ninja does not list it, so it is not passed off as its lookalikes.
+    expect(named.has('329,316')).toBe(false)
+    expect(named.size).toBeGreaterThanOrEqual(26)
+  }, 120_000)
+})
+
+describe('rune tab, warding and ancient runes', () => {
+  it('recognises each', async () => {
+    const { a } = await run('runes-tab-2')
+    expect(describeItems(a)).toEqual(['1x Warding Rune of Equinox', '1x Ancient Rune of Splinters', '1x Ancient Rune of Decay'])
+  }, 120_000)
+})
+
+describe('soul core tab', () => {
+  it('recognises the soul cores poe.ninja lists', async () => {
+    const { a } = await run('soulcore-tab')
+    expect(a.items.length).toBe(33)
+    const named = byPlace(a)
+    expect(named.get('95,329')).toBe('7x Soul Core of Topotante')
+    expect(named.get('185,329')).toBe('22x Soul Core of Tacati')
+    expect(named.get('275,329')).toBe('10x Soul Core of Opiloti')
+    expect(named.get('501,627')).toBe("5x Tacati's Soul Core of Affliction")
+    expect(named.get('231,744')).toBe("3x Jiquani's Soul Core of Malediction")
+    expect(named.size).toBeGreaterThanOrEqual(29)
+  }, 120_000)
+})
+
+describe('idol tab', () => {
+  it('recognises the idols poe.ninja lists', async () => {
+    const { a } = await run('idol-tab')
+    expect(describeItems(a)).toEqual([
+      '1x Snake Idol',
+      '1x Primate Idol',
+      '2x Owl Idol',
+      '1x Wolf Idol',
+      '2x Boar Idol',
+      '1x Bear Idol',
+      '?', // not on poe.ninja
+      '?', // not on poe.ninja
+      '1x Idol of Eeshta',
+      '1x Idol of Egrin',
+      '1x Idol of Alira',
+      '1x Idol of Silk',
+    ])
   }, 120_000)
 })
