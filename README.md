@@ -6,16 +6,18 @@ It works in **any tab type**: normal and quad tabs as well as special (affinity)
 
 Open a stash tab and press the hotkey:
 
-![A normal tab](docs/example-regular.v1.webp)
+![A normal tab, the Verisium row hovered](docs/example-regular.v2.webp)
 
-![The essence tab](docs/example-essence.v1.webp)
+![The essence tab](docs/example-essence.v2.webp)
+
+![The runes tab](docs/example-runes.v1.webp)
 
 <sub>Drawn by the plugin's own code on test screenshots, with a saved Runes of Aldur price snapshot.</sub>
 
 - Each label is the **total** for the stack: the stack size times the price of one item. Stacks worth a divine or more are **gold**.
 - **Blue labels with ≥** are lower bounds: Greater and Perfect orbs share their base orb's icon, and uncut gems share one icon across levels, so such a stack is valued at the cheapest item it can be.
-- The box beside the stash has the tab total and its most valuable stacks. The league the prices are for (the league selected in Scalpel) is at its top.
-- Items that are not traded on the currency exchange (gear, uniques, idols...) or that the plugin cannot tell apart with confidence get no label. Turn on **Mark items without a price** to see them with a ?.
+- The box beside the stash has the tab total and the most valuable items in it, each item's stacks added up. The league the prices are for (the league selected in Scalpel) is at its top. **Hover a row** to outline that item's slots in the stash.
+- Items that are not traded on the currency exchange (gear, uniques...), that poe.ninja does not list, or that the plugin cannot tell apart with confidence get no label. Turn on **Mark items without a price** to see them with a ?.
 
 Press the hotkey again (or Esc) to hide the prices.
 
@@ -37,17 +39,13 @@ Changes apply the next time you open the overlay.
 
 ## Install
 
-Until it is listed in Scalpel's registry, build and sideload it:
+Until it is listed in Scalpel's registry, sideload it:
 
-```bash
-npm install
-npm run build            # writes dist/plugin.js and dist/manifest.json
-```
+1. Download `plugin.js` and `manifest.json` from [Releases](https://github.com/portlek/scalpel-stash-ninja/releases).
+2. In Scalpel: Settings → Developer → Developer mode → **Load unpacked plugin...**, and pick the folder with both files.
+3. Open the **Stash Ninja** tab and set a hotkey.
 
-1. In Scalpel: Settings → Developer → Developer mode → **Load unpacked plugin...**, and pick the `dist` folder.
-2. Open the **Stash Ninja** tab and set a hotkey.
-
-Or run `npm run install:scalpel` to build and copy it into `%APPDATA%\Scalpel\plugins`, then restart Scalpel.
+To build it yourself: `npm install`, then `npm run build` (writes `dist/plugin.js` and `dist/manifest.json`).
 
 Needs Scalpel 1.0.7 or newer on Windows. The game must run windowed or windowed fullscreen.
 
@@ -56,7 +54,7 @@ Needs Scalpel 1.0.7 or newer on Windows. The game must run windowed or windowed 
 Pressing the hotkey takes one picture of the game window. It sends nothing to the game: no key presses, no mouse movement, no item copying.
 
 1. **Finding items.** PoE paints a flat navy background behind every item in a stash, whatever the tab type, and nowhere else in the stash panel. The navy areas are the items. Cells whose icon splits the navy into pieces are put back together on the tab's grid.
-2. **Recognising them.** Each cell is shrunk to a 16×16 colour signature and compared with the signatures of every exchange item's icon (`src/data/icons.json`, built from poe.ninja's item list). A match must be close and clearly better than the runner-up; otherwise the cell gets no price.
+2. **Recognising them.** Each cell is shrunk to a 16×16 colour signature and compared with the signatures of every exchange item's icon (`src/data/icons.json`, built from poe.ninja's item list). A match must be close and clearly better than the runner-up. Runes, soul cores and essences of one family share most of their picture, so for those the cell is also compared on just the pixels where the two closest icons differ (a rune's glyph, an essence's tint). Otherwise the cell gets no price.
 3. **Stack sizes.** The white, outlined digits in the cell's corner are cut out from the icon and read with [tesseract.js](https://github.com/naptha/tesseract.js). A reading is trusted when it has as many digits as there are digit shapes.
 4. **Prices** come from the poe.ninja snapshot Scalpel already keeps for Price Check, for the league selected in Scalpel. The labels are drawn on Scalpel's click-through annotation overlay.
 
