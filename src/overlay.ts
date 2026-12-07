@@ -9,7 +9,7 @@ import iconFile from './data/icons.json'
 import { type IconFile, loadIcons } from './identify'
 import { DIGIT_PARAMS, readerPool, tesseractReader } from './ocr'
 import { priceBook } from './prices'
-import { canvasMeasure, renderPending, renderPrices } from './render'
+import { canvasMeasure, HOVER, renderPending, renderPrices } from './render'
 import { loadConfig, STORAGE_LAST_LOG } from './settings'
 import type { Rgba } from './signature'
 import { grabGameFrame } from './stream'
@@ -83,6 +83,36 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
   container.appendChild(layer)
   let run = 0
 
+  /** Removes everything drawn, and gives the mouse back to the game. */
+  const clear = () => {
+    layer.innerHTML = ''
+    ctx.setInteractiveRegion(null)
+  }
+
+  /** Hovering an item row of the summary highlights that item's cells. The
+   *  overlay leaves the mouse to the game everywhere but over the summary. */
+  const wireHover = (svg: SVGSVGElement, cap: Frame) => {
+    const box = svg.querySelector(`[${HOVER.box}]`)
+    if (!box) {
+      ctx.setInteractiveRegion(null)
+      return
+    }
+    const css = (attr: string) => Number(box.getAttribute(attr)) / cap.scale
+    ctx.setInteractiveRegion({ x: cap.origin.x + css('x'), y: cap.origin.y + css('y'), width: css('width'), height: css('height') })
+    for (const row of svg.querySelectorAll<SVGGElement>(`[${HOVER.row}]`)) {
+      const highlight = svg.querySelector<SVGGElement>(`[${HOVER.highlight}="${row.getAttribute(HOVER.row)}"]`)
+      const area = row.querySelector('rect')
+      row.addEventListener('mouseenter', () => {
+        if (highlight) highlight.style.display = ''
+        area?.setAttribute('fill', HOVER.rowFill)
+      })
+      row.addEventListener('mouseleave', () => {
+        if (highlight) highlight.style.display = 'none'
+        area?.setAttribute('fill', 'transparent')
+      })
+    }
+  }
+
   /** Puts frame-px SVG markup over the game window. */
   const show = (svgMarkup: string, cap: Frame) => {
     layer.innerHTML = svgMarkup
@@ -91,11 +121,12 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     svg.setAttribute('width', String(cap.width / cap.scale))
     svg.setAttribute('height', String(cap.height / cap.scale))
     svg.style.cssText = `position:absolute;left:${cap.origin.x}px;top:${cap.origin.y}px`
+    wireHover(svg, cap)
   }
 
   /** A short message near the top-left, where the stash would be. */
   const message = (text: string) => {
-    layer.innerHTML = ''
+    clear()
     const div = document.createElement('div')
     div.textContent = text
     div.style.cssText =
@@ -106,7 +137,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
 
   const refresh = async () => {
     const id = ++run
-    layer.innerHTML = '' // nothing of ours in the capture
+    clear() // nothing of ours in the capture
     if (ctx.getPoeVersion() !== 2) {
       message('Stash Ninja prices Path of Exile 2 stashes only')
       return
@@ -168,12 +199,13 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     if (visible) void refresh()
     else {
       run++
-      layer.innerHTML = ''
+      clear()
     }
   })
   return () => {
     run++
     off()
+    clear()
     layer.remove()
   }
 }

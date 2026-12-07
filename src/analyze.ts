@@ -83,17 +83,35 @@ export interface Summary {
   ambiguous: number
   priced: number
   unknown: number
-  /** Priced items, most valuable first. */
-  top: StashItem[]
+  /** Priced items, one entry per item (its stacks added up), most valuable first. */
+  top: ItemTotal[]
+}
+
+/** Every stack of one item (or of one shared icon) in the tab. */
+export interface ItemTotal {
+  names: string[]
+  status: Status
+  count: number
+  total: number
+  stacks: StashItem[]
 }
 
 export function summarize(items: StashItem[]): Summary {
   const valued = items.filter((i) => i.total !== null)
+  const byItem = new Map<string, ItemTotal>()
+  for (const it of valued) {
+    const key = it.names.join('\n')
+    const t = byItem.get(key) ?? { names: it.names, status: it.status, count: 0, total: 0, stacks: [] }
+    t.count += it.count
+    t.total += it.total ?? 0
+    t.stacks.push(it)
+    byItem.set(key, t)
+  }
   return {
     total: valued.reduce((s, i) => s + (i.total ?? 0), 0),
     ambiguous: valued.filter((i) => i.status === 'ambiguous').reduce((s, i) => s + (i.total ?? 0), 0),
     priced: valued.length,
     unknown: items.length - valued.length,
-    top: [...valued].sort((a, b) => (b.total ?? 0) - (a.total ?? 0)),
+    top: [...byItem.values()].sort((a, b) => b.total - a.total),
   }
 }

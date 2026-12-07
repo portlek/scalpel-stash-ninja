@@ -113,41 +113,79 @@ export function renderPrices(
   return svg(width, height, parts)
 }
 
-/** How many of the most valuable stacks the summary lists. */
+/** How many of the most valuable items the summary lists. */
 const TOP = 8
+
+/** Markers the overlay wires up for hovering (see overlay.ts): the summary
+ *  box, each item row, and each row's cell highlights. */
+export const HOVER = {
+  box: 'data-summary',
+  row: 'data-row',
+  highlight: 'data-highlight',
+  /** Fill of a hovered row. */
+  rowFill: 'rgba(255,255,255,0.08)',
+}
+
+const DIVIDER = 'rgba(255,255,255,0.09)'
 
 function renderSummary(items: StashItem[], s: Summary, width: number, height: number, measure: Measure, opt: RenderOptions): string {
   const size = Math.max(11, Math.round(height * 0.014))
-  const line = Math.round(size * 1.45)
+  const line = Math.round(size * 1.55)
   const pad = Math.round(size * 0.7)
   const right = Math.max(opt.panelRight, ...items.map((i) => i.box.x + i.box.w))
   const top = Math.min(...items.map((i) => i.box.y))
   const total = (s.ambiguous > 0 ? '≥ ' : '') + formatValue(opt.book, s.total, opt.currency)
-  const rows: { text: string; color: string; bold: boolean; size: number }[] = [
+  type Row = { text: string; color: string; bold: boolean; size: number }
+  const head: Row[] = [
     { text: `Stash Ninja · ${opt.caption}`, color: COLOR.dim, bold: false, size: Math.round(size * 0.85) },
     { text: `Total ${total}`, color: COLOR.rich, bold: true, size: Math.round(size * 1.15) },
     { text: `${s.priced} priced · ${s.unknown} not recognised`, color: COLOR.dim, bold: false, size },
   ]
-  for (const it of s.top.slice(0, TOP)) {
-    const name = it.status === 'ambiguous' ? `${it.names[0]} (or ${it.names.length - 1} more)` : it.names[0]
-    rows.push({
-      text: `${formatValue(opt.book, it.total ?? 0, opt.currency)}  ${it.count}x ${name}`,
-      color: it.status === 'ambiguous' ? COLOR.ambiguous : COLOR.text,
+  const shown = s.top.slice(0, TOP)
+  const list: Row[] = shown.map((t) => {
+    const name = t.status === 'ambiguous' ? `${t.names[0]} (or ${t.names.length - 1} more)` : t.names[0]
+    const stacks = t.stacks.length > 1 ? ` (${t.stacks.length} stacks)` : ''
+    return {
+      text: `${formatValue(opt.book, t.total, opt.currency)}  ${t.count}x ${name}${stacks}`,
+      color: t.status === 'ambiguous' ? COLOR.ambiguous : COLOR.text,
       bold: false,
       size,
-    })
-  }
+    }
+  })
+  const rows = [...head, ...list]
   const boxW = Math.round(Math.max(...rows.map((r) => measure(r.text, r.size, r.bold))) + pad * 2)
   const boxH = rows.length * line + pad * 2
   // Beside the stash panel; if there is no room, over its top-right corner.
   let x = right + Math.round(size * 1.5)
   if (x + boxW > width) x = Math.max(0, right - boxW)
   const y = Math.max(0, Math.min(top, height - boxH))
+  const rowTop = (i: number) => y + pad + line * i
   const out = [
-    `<rect x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="${Math.round(size * 0.4)}" fill="rgba(14,14,16,0.92)" stroke="#3a3d44" stroke-width="1"/>`,
+    `<rect ${HOVER.box}="1" x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="${Math.round(size * 0.4)}" fill="rgba(14,14,16,0.92)" stroke="#3a3d44" stroke-width="1"/>`,
   ]
-  rows.forEach((r, i) => {
-    out.push(textLine(x + pad, y + pad + line * i + r.size, r.text, r.size, r.color, r.bold))
+  head.forEach((r, i) => out.push(textLine(x + pad, rowTop(i) + r.size, r.text, r.size, r.color, r.bold)))
+  const lineAt = (yy: number, color: string) =>
+    `<line x1="${x + pad * 0.5}" x2="${x + boxW - pad * 0.5}" y1="${yy}" y2="${yy}" stroke="${color}" stroke-width="1"/>`
+  if (list.length) out.push(lineAt(rowTop(head.length) - line * 0.18, 'rgba(255,255,255,0.18)'))
+
+  // Item rows: a hover area each, a thin divider between them, and the cells
+  // to highlight when the row is hovered.
+  const glow = Math.max(2, Math.round(size / 5))
+  list.forEach((r, k) => {
+    const i = head.length + k
+    const ry = rowTop(i) - line * 0.18
+    if (k > 0) out.push(lineAt(ry, DIVIDER))
+    out.push(
+      `<g ${HOVER.row}="${k}"><rect x="${x + 1}" y="${ry}" width="${boxW - 2}" height="${line}" fill="transparent" pointer-events="all"/>` +
+        textLine(x + pad, rowTop(i) + r.size, r.text, r.size, r.color, r.bold) +
+        '</g>',
+    )
+    const cells = shown[k].stacks.map(
+      (st) =>
+        `<rect x="${st.box.x - glow}" y="${st.box.y - glow}" width="${st.box.w + 2 * glow}" height="${st.box.h + 2 * glow}" rx="${glow * 2}" ` +
+        `fill="rgba(255,211,107,0.16)" stroke="${COLOR.rich}" stroke-width="${glow}"/>`,
+    )
+    out.push(`<g ${HOVER.highlight}="${k}" style="display:none">${cells.join('')}</g>`)
   })
   return out.join('')
 }

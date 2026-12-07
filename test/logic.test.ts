@@ -89,25 +89,33 @@ describe('icons', () => {
 })
 
 describe('summary', () => {
-  const item = (status: StashItem['status'], total: number | null): StashItem => ({
+  const item = (name: string, status: StashItem['status'], total: number | null, count = 1): StashItem => ({
     box: { x: 0, y: 0, w: 1, h: 1 },
     status,
-    names: ['x'],
-    count: 1,
+    names: [name],
+    count,
     each: total,
     total,
     best: 0,
     second: 0,
-    nearest: 'x',
+    nearest: name,
   })
 
   it('adds up priced items and counts the rest', () => {
-    const s = summarize([item('priced', 10), item('ambiguous', 5), item('unknown', null), item('unpriced', null)])
+    const s = summarize([item('a', 'priced', 10), item('b', 'ambiguous', 5), item('c', 'unknown', null), item('d', 'unpriced', null)])
     expect(s.total).toBe(15)
     expect(s.ambiguous).toBe(5)
     expect(s.priced).toBe(2)
     expect(s.unknown).toBe(2)
     expect(s.top.map((i) => i.total)).toEqual([10, 5])
+  })
+
+  it('lists each item once, with all of its stacks', () => {
+    const s = summarize([item('key', 'priced', 3, 1), item('orb', 'priced', 4, 2), item('key', 'priced', 3, 1)])
+    expect(s.top.map((t) => [t.names[0], t.count, t.total, t.stacks.length])).toEqual([
+      ['key', 2, 6, 2],
+      ['orb', 2, 4, 1],
+    ])
   })
 })
 

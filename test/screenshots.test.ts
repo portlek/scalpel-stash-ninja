@@ -16,7 +16,7 @@ import iconFile from '../src/data/icons.json'
 import { type IconFile, loadIcons } from '../src/identify'
 import { DIGIT_PARAMS, readerPool, tesseractReader } from '../src/ocr'
 import { priceBook } from '../src/prices'
-import { renderPrices, roughMeasure } from '../src/render'
+import { HOVER, renderPrices, roughMeasure } from '../src/render'
 import type { Rgba } from '../src/signature'
 
 const icons = loadIcons(iconFile as IconFile)
@@ -73,14 +73,27 @@ async function run(name: string): Promise<{ img: Rgba; a: Analysis }> {
     panelRight: stashRight(FRAME.width, FRAME.height),
   })
   mkdirSync('test-output', { recursive: true })
-  // sharp extracts before it composites: composite first, then crop the stash part.
+  await save(img, svg, `test-output/${name}.png`)
+  // Also as if the summary row of the item with the most stacks were hovered.
+  const rows = summary.top.slice(0, 8)
+  const k = rows.reduce((best, t, i) => (t.stacks.length > rows[best].stacks.length ? i : best), 0)
+  const hovered = svg
+    .replace(`${HOVER.highlight}="${k}" style="display:none"`, `${HOVER.highlight}="${k}"`)
+    .replace(new RegExp(`(${HOVER.row}="${k}"><rect [^>]*?)fill="transparent"`), `$1fill="${HOVER.rowFill}"`)
+  expect(hovered).not.toBe(svg)
+  await save(img, hovered, `test-output/${name}-hover.png`)
+  writeFileSync(`test-output/${name}.log`, `${a.log.join('\n')}\n`)
+  return { img, a }
+}
+
+/** `img` with `svg` drawn on it, cropped to the stash and the summary. */
+async function save(img: Rgba, svg: string, file: string): Promise<void> {
+  // sharp extracts before it composites: composite first, then crop.
   const drawn = await sharp(Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength), { raw: { ...FRAME, channels: 4 } })
     .composite([{ input: Buffer.from(svg) }])
     .png()
     .toBuffer()
-  await sharp(drawn).extract({ left: 0, top: 0, width: 1500, height: 1250 }).toFile(`test-output/${name}.png`)
-  writeFileSync(`test-output/${name}.log`, `${a.log.join('\n')}\n`)
-  return { img, a }
+  await sharp(drawn).extract({ left: 0, top: 0, width: 1500, height: 1250 }).toFile(file)
 }
 
 /** "count x name" per item, top to bottom, left to right; "?" for unknown items. */
