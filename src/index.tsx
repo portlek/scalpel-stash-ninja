@@ -3,11 +3,12 @@ import { createRoot } from 'react-dom/client'
 import { mountOverlay } from './overlay'
 import { Panel } from './Panel'
 
-/** A stash grid with a coin, drawn in lines to fill the 16 px toolbar slot like
- *  Scalpel's own icons (icon.svg, the solid banner, is for the plugin lists). */
+/** A chest, in thick lines across the whole 16 px toolbar slot like Scalpel's
+ *  own icons (icon.svg, the same chest in gold, is for the plugin lists). */
 export const ICON =
-  '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round">' +
-  '<path d="M6 6h22v22H6zM6 17h22M17 6v22"/><circle cx="33" cy="33" r="10"/><path d="M33 28v10M30 30.5h4.5a2.5 2.5 0 0 1 0 5H30"/></svg>'
+  '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="5" stroke-linejoin="round">' +
+  '<path d="M3 20V14a8 8 0 0 1 8-8h26a8 8 0 0 1 8 8v6zM3 20h42v22H3z"/>' +
+  '<path d="M19 16h10v12H19z" fill="currentColor" stroke-width="3"/></svg>'
 
 export default function activate(ctx: ScalpelPluginContext): void {
   ctx.registerTab({
