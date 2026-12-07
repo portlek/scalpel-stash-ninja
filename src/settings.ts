@@ -6,6 +6,8 @@ export const STORAGE_MIN_LABEL = 'minLabel'
 export const STORAGE_SHOW_UNKNOWN = 'showUnknown'
 export const STORAGE_SHOW_SUMMARY = 'showSummary'
 export const STORAGE_LAST_LOG = 'lastLog'
+/** Developer mode: the stash area of the last capture. */
+export const STORAGE_LAST_FRAME = 'lastFrame'
 
 export interface Config {
   /** The currency prices are shown in. */

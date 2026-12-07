@@ -87,7 +87,7 @@ describe('icons', () => {
     expect(accepted(30, 90)).toBe(false) // too far from everything
     // A lookalike (rune, soul core): close runner-up, but its glyph tells them apart.
     expect(accepted(19, 22, 1.6)).toBe(true)
-    expect(accepted(19, 22, 1.1)).toBe(false)
+    expect(accepted(19, 22, 1.2)).toBe(false)
     expect(accepted(25, 30, 3)).toBe(false) // still too far
   })
 })

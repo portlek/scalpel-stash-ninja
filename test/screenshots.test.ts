@@ -170,6 +170,20 @@ describe('rune tab', () => {
   }, 120_000)
 })
 
+describe('rune tab, live capture', () => {
+  // A frame from Scalpel's capture stream. Unlike a screenshot, the dark disc
+  // inside each rune's ring reads as item navy there: those discs must not be
+  // taken for cells (they once made the cell 27 px and hid every rune).
+  it('sizes cells from the cells, not from navy inside the icons', async () => {
+    const { a } = await run('runes-tab-live')
+    expect(a.cell).toBeGreaterThanOrEqual(67)
+    expect(a.items.length).toBe(33)
+    const named = byPlace(a)
+    expect(named.get('213,316')).toBe('14x Greater Desert Rune')
+    expect(named.size).toBeGreaterThanOrEqual(26)
+  }, 120_000)
+})
+
 describe('rune tab, warding and ancient runes', () => {
   it('recognises each', async () => {
     const { a } = await run('runes-tab-2')

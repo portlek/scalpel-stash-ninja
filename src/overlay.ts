@@ -3,14 +3,14 @@
 import type { GameCapture, ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import { createWorker } from 'tesseract.js'
 import { analyze, locate, summarize } from './analyze'
-import { stashRight } from './detect'
+import { panelRect, stashRight } from './detect'
 import type { DigitReader } from './count'
 import iconFile from './data/icons.json'
 import { type IconFile, loadIcons } from './identify'
 import { DIGIT_PARAMS, readerPool, tesseractReader } from './ocr'
 import { priceBook } from './prices'
 import { canvasMeasure, HOVER, renderPending, renderPrices } from './render'
-import { loadConfig, STORAGE_LAST_LOG } from './settings'
+import { loadConfig, STORAGE_LAST_FRAME, STORAGE_LAST_LOG } from './settings'
 import type { Rgba } from './signature'
 import { grabGameFrame } from './stream'
 
@@ -46,6 +46,27 @@ function getReader(): Promise<DigitReader> {
   ).then(readerPool)
   readerPromise.catch(() => (readerPromise = null))
   return readerPromise
+}
+
+/** Developer mode only: keep the stash area of the last capture (a PNG data
+ *  URL in the plugin's storage), to rerun a failed reading offline. */
+async function saveFrame(ctx: ScalpelPluginContext, img: Rgba): Promise<void> {
+  const api = (window as unknown as { api?: { getSettings?(): Promise<{ developerMode?: boolean }> } }).api
+  const dev = await api?.getSettings?.().then((s) => s.developerMode === true, () => false)
+  if (!dev) return
+  const r = panelRect(img.width, img.height)
+  const canvas = document.createElement('canvas')
+  canvas.width = img.width
+  canvas.height = img.height
+  const g = canvas.getContext('2d')!
+  const image = g.createImageData(img.width, img.height)
+  image.data.set(img.data)
+  g.putImageData(image, 0, 0)
+  const crop = document.createElement('canvas')
+  crop.width = r.x + r.w
+  crop.height = r.y + r.h
+  crop.getContext('2d')!.drawImage(canvas, 0, 0)
+  await ctx.storage.set(STORAGE_LAST_FRAME, { at: Date.now(), width: img.width, height: img.height, png: crop.toDataURL('image/png') })
 }
 
 /** Where the frame sits over the game: frame size, frame px per CSS px, and
@@ -155,6 +176,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     if (!located.boxes.length) {
       message('Stash Ninja: no items found. Open a stash tab, then press the hotkey.')
       void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log: [`no items found (${captured})`] })
+      void saveFrame(ctx, img).catch(() => undefined)
       return
     }
     show(renderPending(located.boxes, frame.width, frame.height, readerPromise ? 'pricing…' : 'loading OCR…'), frame)
@@ -188,6 +210,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
       )
       a.log.push(`time: capture ${ms(t0, tCap)}, OCR start ${ms(tCap, tOcr)}, analysis ${ms(tOcr, tEnd)} (${WORKERS} workers, ${captured})`)
       void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log: a.log })
+      void saveFrame(ctx, img).catch(() => undefined)
     } catch (e) {
       ctx.log('stash ninja: pricing failed', e)
       if (id === run) message('Stash Ninja: pricing failed (see the log in the Stash Ninja tab)')

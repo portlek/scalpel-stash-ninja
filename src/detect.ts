@@ -91,6 +91,30 @@ function blobs(img: Rgba, area: Box): Blob[] {
   return out
 }
 
+/** Whether navy shows in at least three corners of `b`. A cell's navy frames
+ *  its icon, so it reaches the corners; a navy area inside an icon (the dark
+ *  disc inside a rune's ring) is round and leaves them empty. */
+function framesIcon(img: Rgba, b: Box): boolean {
+  const k = Math.max(2, Math.round(b.w * 0.08))
+  let corners = 0
+  for (const [cx, cy] of [
+    [b.x, b.y],
+    [b.x + b.w - k, b.y],
+    [b.x, b.y + b.h - k],
+    [b.x + b.w - k, b.y + b.h - k],
+  ]) {
+    let navy = false
+    for (let y = cy; y < cy + k && !navy; y++) {
+      for (let x = cx; x < cx + k && !navy; x++) {
+        const o = (y * img.width + x) * 4
+        navy = isItemBg(img.data[o], img.data[o + 1], img.data[o + 2])
+      }
+    }
+    if (navy) corners++
+  }
+  return corners >= 3
+}
+
 function median(v: number[]): number {
   const s = [...v].sort((a, b) => a - b)
   return s[Math.floor(s.length / 2)]
@@ -156,7 +180,7 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
   const all = blobs(img, area)
   // A cell whose navy shows as one piece: a solid-ish square.
   const minSide = Math.max(16, area.h / 40)
-  const squares = all.filter((b) => b.w >= minSide && Math.abs(b.w - b.h) <= 3 && b.n >= 0.25 * b.w * b.h)
+  const squares = all.filter((b) => b.w >= minSide && Math.abs(b.w - b.h) <= 3 && b.n >= 0.25 * b.w * b.h && framesIcon(img, b))
   if (!squares.length) return { items: [], cell: 0 }
   const size = median(squares.map((b) => b.w))
 

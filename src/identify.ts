@@ -33,7 +33,7 @@ export const CLEAR = { distance: 22, ratio: 2.2 }
  *  icon differs from each close runner-up (its glyph, its tint), the cell is
  *  this many times closer to the best one. Runner-ups count while within
  *  CLEAR.ratio of the best; `share` is the part of the icon compared. */
-export const LOOKALIKE = { ratio: 1.4, share: 0.25 }
+export const LOOKALIKE = { ratio: 1.3, share: 0.25 }
 /** Icons refined with small shifts after the first pass. */
 const SHORTLIST = 6
 /** Shifts tried, in frame px, to line the cell up with the icon. */
