@@ -1,0 +1,134 @@
+/**
+ * End-to-end check on saved stash screenshots (PoE2, 2560x1440): finding the
+ * items, recognising their icons, reading stack sizes with tesseract, and
+ * pricing them from a saved poe.ninja snapshot (Runes of Aldur).
+ * Writes each screenshot with the labels drawn on it, and a log, to test-output/.
+ */
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import type { PriceEntry } from '@scalpelpoe/plugin-sdk'
+import sharp from 'sharp'
+import { createWorker, type Worker } from 'tesseract.js'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { analyze, type Analysis, locate, summarize } from '../src/analyze'
+import type { DigitReader } from '../src/count'
+import { stashRight } from '../src/detect'
+import iconFile from '../src/data/icons.json'
+import { type IconFile, loadIcons } from '../src/identify'
+import { DIGIT_PARAMS, readerPool, tesseractReader } from '../src/ocr'
+import { priceBook } from '../src/prices'
+import { renderPrices, roughMeasure } from '../src/render'
+import type { Rgba } from '../src/signature'
+
+const icons = loadIcons(iconFile as IconFile)
+const entries = (JSON.parse(readFileSync('testdata/prices.json', 'utf-8')) as { entries: PriceEntry[] }).entries
+const book = priceBook(entries, 2)
+
+/** The screenshots are crops of the top-left of a 2560x1440 game window. */
+const FRAME = { width: 2560, height: 1440 }
+
+async function load(name: string): Promise<Rgba> {
+  const { data, info } = await sharp(`testdata/${name}.png`).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
+  const out = new Uint8ClampedArray(FRAME.width * FRAME.height * 4)
+  for (let y = 0; y < info.height; y++) {
+    out.set(data.subarray(y * info.width * 4, (y + 1) * info.width * 4), y * FRAME.width * 4)
+  }
+  return { ...FRAME, data: out }
+}
+
+let workers: Worker[] = []
+let read: DigitReader
+
+beforeAll(async () => {
+  workers = await Promise.all(
+    [0, 1].map(async () => {
+      const w = await createWorker('eng', 1, { cachePath: 'node_modules/.cache/tesseract' })
+      await w.setParameters(DIGIT_PARAMS as never)
+      return w
+    }),
+  )
+  const encode = (img: Rgba) =>
+    sharp(Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength), {
+      raw: { width: img.width, height: img.height, channels: 4 },
+    })
+      .png()
+      .toBuffer()
+  read = readerPool(workers.map((w) => tesseractReader(w, encode)))
+}, 120_000)
+
+afterAll(async () => {
+  await Promise.all(workers.map((w) => w.terminate()))
+})
+
+async function run(name: string): Promise<{ img: Rgba; a: Analysis }> {
+  const img = await load(name)
+  const a = await analyze(img, locate(img), icons, book, read)
+  const summary = summarize(a.items)
+  const svg = renderPrices(a.items, summary, a.cell, img.width, img.height, roughMeasure, {
+    book,
+    currency: 'auto',
+    minLabel: 0,
+    showUnknown: true,
+    showSummary: true,
+    caption: 'Runes of Aldur',
+    panelRight: stashRight(FRAME.width, FRAME.height),
+  })
+  mkdirSync('test-output', { recursive: true })
+  // sharp extracts before it composites: composite first, then crop the stash part.
+  const drawn = await sharp(Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength), { raw: { ...FRAME, channels: 4 } })
+    .composite([{ input: Buffer.from(svg) }])
+    .png()
+    .toBuffer()
+  await sharp(drawn).extract({ left: 0, top: 0, width: 1500, height: 1250 }).toFile(`test-output/${name}.png`)
+  writeFileSync(`test-output/${name}.log`, `${a.log.join('\n')}\n`)
+  return { img, a }
+}
+
+/** "count x name" per item, top to bottom, left to right; "?" for unknown items. */
+const describeItems = (a: Analysis) => a.items.map((i) => (i.status === 'unknown' ? '?' : `${i.count}x ${i.names.join(' / ')}`))
+
+describe('regular tab', () => {
+  it('finds, recognises and counts every item', async () => {
+    const { a } = await run('regular-tab')
+    expect(a.cell).toBe(69)
+    expect(describeItems(a)).toEqual([
+      '2x Gnawed Jawbone',
+      "2x Medved's Crest of the Circle",
+      '?', // a bell: not an exchange item
+      '7x Exceptional Verisium',
+      '1x Twilight Reliquary Key',
+      '1x Runic Alloy',
+      '4x Gnawed Rib',
+      '682x Verisium',
+      '?', // idol
+      '1x Prismatic Alloy',
+      '1x Twilight Reliquary Key',
+      '?', // idol
+      '?', // a horn
+      '1x Omen of the Sovereign',
+      '1x Preserved Jawbone',
+      '1x Gnawed Collarbone',
+      '1x Carapace Catalyst',
+      '1000x Verisium',
+    ])
+  }, 120_000)
+})
+
+describe('essence tab', () => {
+  it('finds every filled slot, including the gold-framed ones', async () => {
+    const { a } = await run('essence-tab')
+    expect(a.items.length).toBe(47)
+    const named = new Map(a.items.filter((i) => i.status !== 'unknown').map((i) => [`${i.box.x},${i.box.y}`, `${i.count}x ${i.names[0]}`]))
+    // A sample across rows, columns and slot types.
+    expect(named.get('208,244')).toBe('8x Greater Essence of the Body')
+    expect(named.get('135,567')).toBe('2x Essence of Insulation')
+    expect(named.get('208,568')).toBe('3x Greater Essence of Insulation')
+    expect(named.get('208,649')).toBe('4x Greater Essence of Ice')
+    expect(named.get('208,892')).toBe('6x Greater Essence of Grounding')
+    expect(named.get('280,325')).toBe('3x Perfect Essence of the Mind')
+    expect(named.get('761,811')).toBe('2x Perfect Essence of the Infinite')
+    expect(named.get('451,892')).toBe('1x Essence of Insanity')
+    // Lesser essences poe.ninja does not track must not be passed off as others.
+    expect(named.has('63,243')).toBe(false)
+    expect(named.size).toBeGreaterThanOrEqual(28)
+  }, 120_000)
+})

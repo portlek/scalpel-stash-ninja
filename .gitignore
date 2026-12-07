@@ -1,0 +1,10 @@
+node_modules
+dist
+.claude/
+*.tgz
+.git/COMMIT_MSG.txt
+.git/PR_BODY.txt
+test-output
+*.log
+.scratch
+*.traineddata

@@ -1,0 +1,179 @@
+/** The annotation overlay: capture the stash, price what is in it, draw the labels. */
+
+import type { GameCapture, ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
+import { createWorker } from 'tesseract.js'
+import { analyze, locate, summarize } from './analyze'
+import { stashRight } from './detect'
+import type { DigitReader } from './count'
+import iconFile from './data/icons.json'
+import { type IconFile, loadIcons } from './identify'
+import { DIGIT_PARAMS, readerPool, tesseractReader } from './ocr'
+import { priceBook } from './prices'
+import { canvasMeasure, renderPending, renderPrices } from './render'
+import { loadConfig, STORAGE_LAST_LOG } from './settings'
+import type { Rgba } from './signature'
+import { grabGameFrame } from './stream'
+
+const icons = loadIcons(iconFile as IconFile)
+
+/** The capture fallback reads this much of the window width (in game
+ *  heights): the stash panel, on the left. */
+const READ_WIDTH = 0.66
+
+let readerPromise: Promise<DigitReader> | null = null
+
+const WORKERS = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1))
+
+/** Tesseract workers, created on first use (the first run downloads the OCR
+ *  engine and English data from jsDelivr; the browser caches them after that). */
+function getReader(): Promise<DigitReader> {
+  const encode = (img: Rgba) => {
+    const canvas = document.createElement('canvas')
+    canvas.width = img.width
+    canvas.height = img.height
+    const g = canvas.getContext('2d')!
+    const image = g.createImageData(img.width, img.height)
+    image.data.set(img.data)
+    g.putImageData(image, 0, 0)
+    return canvas
+  }
+  readerPromise ??= Promise.all(
+    Array.from({ length: WORKERS }, async () => {
+      const worker = await createWorker('eng', 1)
+      await worker.setParameters(DIGIT_PARAMS as never)
+      return tesseractReader(worker, encode)
+    }),
+  ).then(readerPool)
+  readerPromise.catch(() => (readerPromise = null))
+  return readerPromise
+}
+
+/** Where the frame sits over the game: frame size, frame px per CSS px, and
+ *  the frame's top-left in game CSS px. */
+type Frame = Pick<GameCapture, 'width' | 'height' | 'scale' | 'origin'>
+
+/** The game window, or its left part, as an image whose top-left is the game's. */
+async function captureGame(ctx: ScalpelPluginContext): Promise<{ img: Rgba; frame: Frame; captured: string } | null> {
+  // Preferred: a frame from a media stream, captured off Scalpel's main process.
+  const t = await grabGameFrame()
+  if (t) {
+    const { img } = t
+    return { img, frame: { width: img.width, height: img.height, scale: t.scale, origin: { x: 0, y: 0 } }, captured: `stream ${img.width}x${img.height}` }
+  }
+  const probe = await ctx.captureGameWindow({ x: 0, y: 0, width: 1, height: 1 })
+  if (!probe) return null
+  const { width: gw, height: gh } = probe.gameSize
+  const cap = await ctx.captureGameWindow({ x: 0, y: 0, width: Math.min(gw, Math.round(gh * READ_WIDTH)), height: gh })
+  if (!cap) return null
+  return { img: { width: cap.width, height: cap.height, data: cap.pixels }, frame: cap, captured: `area ${cap.width}x${cap.height}` }
+}
+
+/** The host's poe.ninja snapshot; fetched now if the host has none yet. */
+async function getSnapshot(ctx: ScalpelPluginContext) {
+  const snap = await ctx.prices.getPrices()
+  if (snap.prices.length) return snap
+  await ctx.prices.refresh().catch(() => undefined)
+  return ctx.prices.getPrices()
+}
+
+export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement): () => void {
+  const measure = canvasMeasure()
+  const layer = document.createElement('div')
+  layer.style.cssText = 'position:absolute;inset:0;pointer-events:none'
+  container.appendChild(layer)
+  let run = 0
+
+  /** Puts frame-px SVG markup over the game window. */
+  const show = (svgMarkup: string, cap: Frame) => {
+    layer.innerHTML = svgMarkup
+    const svg = layer.querySelector('svg')
+    if (!svg) return
+    svg.setAttribute('width', String(cap.width / cap.scale))
+    svg.setAttribute('height', String(cap.height / cap.scale))
+    svg.style.cssText = `position:absolute;left:${cap.origin.x}px;top:${cap.origin.y}px`
+  }
+
+  /** A short message near the top-left, where the stash would be. */
+  const message = (text: string) => {
+    layer.innerHTML = ''
+    const div = document.createElement('div')
+    div.textContent = text
+    div.style.cssText =
+      'position:absolute;left:4%;top:12%;padding:6px 10px;border-radius:4px;background:rgba(14,14,16,0.9);' +
+      "border:1px solid #ff9a3c;color:#ff9a3c;font:600 14px 'Segoe UI',Arial,sans-serif"
+    layer.appendChild(div)
+  }
+
+  const refresh = async () => {
+    const id = ++run
+    layer.innerHTML = '' // nothing of ours in the capture
+    if (ctx.getPoeVersion() !== 2) {
+      message('Stash Ninja prices Path of Exile 2 stashes only')
+      return
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    const t0 = performance.now()
+    const got = await captureGame(ctx)
+    const tCap = performance.now()
+    if (id !== run) return
+    if (!got) return // PoE not focused
+    const { img, frame, captured } = got
+
+    // Cells come from pixel colours alone: outline them at once while the rest runs.
+    const located = locate(img)
+    if (!located.boxes.length) {
+      message('Stash Ninja: no items found. Open a stash tab, then press the hotkey.')
+      void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log: [`no items found (${captured})`] })
+      return
+    }
+    show(renderPending(located.boxes, frame.width, frame.height, readerPromise ? 'pricing…' : 'loading OCR…'), frame)
+
+    try {
+      const [read, cfg, snap] = await Promise.all([getReader(), loadConfig(ctx), getSnapshot(ctx)])
+      const tOcr = performance.now()
+      const book = priceBook(snap.prices, ctx.getPoeVersion())
+      const a = await analyze(img, located, icons, book, read)
+      const tEnd = performance.now()
+      if (id !== run) return
+      const summary = summarize(a.items)
+      const minLabel = cfg.minLabel * (book.rates.exalted ?? 1)
+      show(
+        renderPrices(a.items, summary, a.cell, frame.width, frame.height, measure, {
+          book,
+          currency: cfg.currency,
+          minLabel,
+          showUnknown: cfg.showUnknown,
+          showSummary: cfg.showSummary,
+          caption: ctx.getLeague(),
+          panelRight: stashRight(frame.width, frame.height),
+        }),
+        frame,
+      )
+      const ms = (from: number, to: number) => `${Math.round(to - from)} ms`
+      a.log.unshift(
+        `league ${ctx.getLeague()}, ${book.size} prices` +
+          (snap.updatedAt ? ` from ${new Date(snap.updatedAt).toLocaleTimeString()}` : ' (not fetched yet)') +
+          `, 1 div = ${book.rates.divine?.toFixed(1) ?? '?'} ${book.base}; icons from ${(iconFile as IconFile).builtAt}`,
+      )
+      a.log.push(`time: capture ${ms(t0, tCap)}, OCR start ${ms(tCap, tOcr)}, analysis ${ms(tOcr, tEnd)} (${WORKERS} workers, ${captured})`)
+      void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log: a.log })
+    } catch (e) {
+      ctx.log('stash ninja: pricing failed', e)
+      if (id === run) message('Stash Ninja: pricing failed (see the log in the Stash Ninja tab)')
+    }
+  }
+
+  void refresh()
+  const off = ctx.onOverlayVisibility((visible) => {
+    if (visible) void refresh()
+    else {
+      run++
+      layer.innerHTML = ''
+    }
+  })
+  return () => {
+    run++
+    off()
+    layer.remove()
+  }
+}

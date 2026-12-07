@@ -1,0 +1,99 @@
+/** From a game frame to priced stash items. */
+
+import { readCount, type DigitReader } from './count'
+import { type Box, findItems, panelRect } from './detect'
+import { type IconGroup, identify } from './identify'
+import type { PriceBook } from './prices'
+import type { Rgba } from './signature'
+
+export type Status =
+  /** One known item with a price. */
+  | 'priced'
+  /** Its icon is shared by several items (Greater and Perfect orbs, uncut
+   *  gems of every level): valued at the cheapest of them. */
+  | 'ambiguous'
+  /** Recognised, but the snapshot has no price for it. */
+  | 'unpriced'
+  /** Not an exchange item, or not recognised with confidence. */
+  | 'unknown'
+
+export interface StashItem {
+  box: Box
+  status: Status
+  /** The item, or for 'ambiguous' every item the icon can be. */
+  names: string[]
+  count: number
+  /** Value of one item in the book's base currency (the lowest candidate's
+   *  for 'ambiguous'), when priced. */
+  each: number | null
+  total: number | null
+  /** Match details, for the debug log. */
+  best: number
+  second: number
+  nearest: string
+}
+
+export interface Analysis {
+  items: StashItem[]
+  /** Side of one stash cell in frame px. */
+  cell: number
+  log: string[]
+}
+
+/** Items in the stash panel of a full game frame, or in `area` when given. */
+export function locate(img: Rgba, area?: Box): { boxes: Box[]; cell: number } {
+  const { items, cell } = findItems(img, area ?? panelRect(img.width, img.height))
+  return { boxes: items, cell }
+}
+
+export async function analyze(
+  img: Rgba,
+  located: { boxes: Box[]; cell: number },
+  icons: IconGroup[],
+  book: PriceBook,
+  read: DigitReader,
+): Promise<Analysis> {
+  const { boxes, cell } = located
+  const log: string[] = [`${boxes.length} items, cell ${cell} px`]
+  const items = await Promise.all(
+    boxes.map(async (box): Promise<StashItem> => {
+      const id = identify(img, box, cell, icons)
+      const base = { box, best: id.best, second: id.second, nearest: id.nearest.names.join(' / ') }
+      if (!id.group) return { ...base, status: 'unknown', names: [], count: 1, each: null, total: null }
+      const count = await readCount(img, box, read)
+      const names = id.group.names
+      const values = names.map((n) => book.value(n)).filter((v): v is number => v !== null)
+      if (!values.length) return { ...base, status: 'unpriced', names, count, each: null, total: null }
+      const each = Math.min(...values)
+      return { ...base, status: names.length > 1 ? 'ambiguous' : 'priced', names, count, each, total: each * count }
+    }),
+  )
+  for (const it of items) {
+    const at = `${it.box.x},${it.box.y}`
+    const score = `d ${it.best.toFixed(1)}/${it.second.toFixed(1)}`
+    if (it.status === 'unknown') log.push(`${at} unknown (${score}, nearest ${it.nearest})`)
+    else log.push(`${at} ${it.count}x ${it.names.join(' / ')} ${it.status} ${it.each?.toFixed(3) ?? '-'} ${book.base} (${score})`)
+  }
+  return { items, cell, log }
+}
+
+export interface Summary {
+  total: number
+  /** Part of `total` from ambiguous items (a lower bound for them). */
+  ambiguous: number
+  priced: number
+  unknown: number
+  /** Priced items, most valuable first. */
+  top: StashItem[]
+}
+
+export function summarize(items: StashItem[]): Summary {
+  const valued = items.filter((i) => i.total !== null)
+  return {
+    total: valued.reduce((s, i) => s + (i.total ?? 0), 0),
+    ambiguous: valued.filter((i) => i.status === 'ambiguous').reduce((s, i) => s + (i.total ?? 0), 0),
+    priced: valued.length,
+    unknown: items.length - valued.length,
+    top: [...valued].sort((a, b) => (b.total ?? 0) - (a.total ?? 0)),
+  }
+}

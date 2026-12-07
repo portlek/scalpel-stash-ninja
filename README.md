@@ -1,0 +1,83 @@
+# Stash Ninja for Scalpel
+
+A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 that puts a poe.ninja price on every currency-exchange item in an open stash tab, with the tab's total beside the stash, like Exile UI's [Stash-Ninja](https://github.com/Lailloken/Exile-UI/wiki/Stash%E2%80%90Ninja).
+
+It works in **any tab type**: normal and quad tabs as well as special (affinity) tabs, so an Abyss or Breach item in a plain tab is priced too.
+
+Open a stash tab and press the hotkey:
+
+![A normal tab](docs/example-regular.v1.webp)
+
+![The essence tab](docs/example-essence.v1.webp)
+
+<sub>Drawn by the plugin's own code on test screenshots, with a saved Runes of Aldur price snapshot.</sub>
+
+- Each label is the **total** for the stack: the stack size times the price of one item. Stacks worth a divine or more are **gold**.
+- **Blue labels with ≥** are lower bounds: Greater and Perfect orbs share their base orb's icon, and uncut gems share one icon across levels, so such a stack is valued at the cheapest item it can be.
+- The box beside the stash has the tab total and its most valuable stacks. The league the prices are for (the league selected in Scalpel) is at its top.
+- Items that are not traded on the currency exchange (gear, uniques, idols...) or that the plugin cannot tell apart with confidence get no label. Turn on **Mark items without a price** to see them with a ?.
+
+Press the hotkey again (or Esc) to hide the prices.
+
+## What gets priced
+
+Every item poe.ninja tracks on PoE2's currency exchange: currency, fragments, Abyss, uncut and lineage gems, essences, soul cores, idols, runes, Verisium, Ritual, Expedition, Delirium and Breach items, the same categories Scalpel's Price Check uses.
+
+## Settings
+
+Everything is in the plugin's **Stash Ninja** tab in Scalpel:
+
+- **Hotkey:** click the field and press a key to bind the overlay (the same binding as **Toggle Stash Ninja** in Settings → Macros).
+- **Currency:** Exalted Orb, Chaos Orb, Divine Orb, or **Auto** (the default): divines for stacks worth a divine or more, exalted orbs for the rest.
+- **Hide stacks worth less than** a number of exalted orbs, to keep the labels to what matters.
+- **Show the tab total** and **Mark items without a price** can be turned on or off.
+- **Last reading** (developer mode only): what the last run found and matched, for troubleshooting.
+
+Changes apply the next time you open the overlay.
+
+## Install
+
+Until it is listed in Scalpel's registry, build and sideload it:
+
+```bash
+npm install
+npm run build            # writes dist/plugin.js and dist/manifest.json
+```
+
+1. In Scalpel: Settings → Developer → Developer mode → **Load unpacked plugin...**, and pick the `dist` folder.
+2. Open the **Stash Ninja** tab and set a hotkey.
+
+Or run `npm run install:scalpel` to build and copy it into `%APPDATA%\Scalpel\plugins`, then restart Scalpel.
+
+Needs Scalpel 1.0.7 or newer on Windows. The game must run windowed or windowed fullscreen.
+
+## How it works
+
+Pressing the hotkey takes one picture of the game window. It sends nothing to the game: no key presses, no mouse movement, no item copying.
+
+1. **Finding items.** PoE paints a flat navy background behind every item in a stash, whatever the tab type, and nowhere else in the stash panel. The navy areas are the items. Cells whose icon splits the navy into pieces are put back together on the tab's grid.
+2. **Recognising them.** Each cell is shrunk to a 16×16 colour signature and compared with the signatures of every exchange item's icon (`src/data/icons.json`, built from poe.ninja's item list). A match must be close and clearly better than the runner-up; otherwise the cell gets no price.
+3. **Stack sizes.** The white, outlined digits in the cell's corner are cut out from the icon and read with [tesseract.js](https://github.com/naptha/tesseract.js). A reading is trusted when it has as many digits as there are digit shapes.
+4. **Prices** come from the poe.ninja snapshot Scalpel already keeps for Price Check, for the league selected in Scalpel. The labels are drawn on Scalpel's click-through annotation overlay.
+
+PoE2 has no stash API for third-party tools (GGG's account stash endpoints are PoE1 only), which is why the stash is read from the screen.
+
+The first run downloads the OCR engine and English data (a few MB) from jsDelivr; they are cached after that. Screenshots never leave your machine.
+
+## Development
+
+```bash
+npm install
+npm test                 # logic tests + end-to-end runs on the testdata/ screenshots
+npm run typecheck
+npm run icons            # rebuild src/data/icons.json from poe.ninja (Node 23.6+)
+npm run install:scalpel  # build and copy into %APPDATA%\Scalpel\plugins, then restart Scalpel
+```
+
+`npm test` writes the screenshots with the labels drawn on them, and a log per image, to `test-output/`. `testdata/prices.json` is a saved poe.ninja snapshot in Scalpel's price format.
+
+Re-run `npm run icons` when a league adds exchange items: it reads every softcore league poe.ninja lists, so items of the new league and the old ones are both covered.
+
+## License
+
+MIT

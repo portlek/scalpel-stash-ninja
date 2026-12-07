@@ -1,0 +1,166 @@
+/**
+ * Reads the stack size PoE prints in the top-left corner of a stash cell:
+ * thick white digits with a dark outline, drawn over the icon. Bright parts
+ * of the icon are told apart from digits by that outline, size and position;
+ * only the digit shapes are handed to the OCR engine, as black on white.
+ */
+
+import type { Box } from './detect'
+import type { Rgba } from './signature'
+
+/** The part of a cell the stack size can occupy (fractions of the cell). */
+const AREA = { w: 0.85, h: 0.45 }
+/** Pixels at least this bright in every channel can be digit strokes. */
+const INK = 190
+/** Outline pixels are darker than this in every channel. */
+const OUTLINE = 75
+/** Upscaling before OCR: tesseract reads 20-40 px tall digits best. */
+const SCALE = 3
+
+interface Glyph {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+  pixels: number[]
+}
+
+/** White blobs in the corner of `box` that look like digits, left to right. */
+export function findGlyphs(img: Rgba, box: Box): { glyphs: Glyph[]; cw: number } {
+  const cw = Math.max(1, Math.round(box.w * AREA.w))
+  const ch = Math.max(1, Math.round(box.h * AREA.h))
+  const at = (x: number, y: number) => {
+    const sx = box.x + x
+    const sy = box.y + y
+    if (sx < 0 || sy < 0 || sx >= img.width || sy >= img.height) return null
+    const o = (sy * img.width + sx) * 4
+    return [img.data[o], img.data[o + 1], img.data[o + 2]]
+  }
+  const mask = new Uint8Array(cw * ch)
+  for (let y = 0; y < ch; y++) {
+    for (let x = 0; x < cw; x++) {
+      const p = at(x, y)
+      if (p && Math.min(p[0], p[1], p[2]) >= INK) mask[y * cw + x] = 1
+    }
+  }
+  const glyphs: Glyph[] = []
+  const stack: number[] = []
+  for (let s = 0; s < cw * ch; s++) {
+    if (mask[s] !== 1) continue
+    mask[s] = 2
+    stack.push(s)
+    const g: Glyph = { x0: cw, y0: ch, x1: -1, y1: -1, pixels: [] }
+    let edge = 0
+    let dark = 0
+    while (stack.length) {
+      const p = stack.pop()!
+      const x = p % cw
+      const y = (p - x) / cw
+      g.pixels.push(p)
+      g.x0 = Math.min(g.x0, x)
+      g.x1 = Math.max(g.x1, x)
+      g.y0 = Math.min(g.y0, y)
+      g.y1 = Math.max(g.y1, y)
+      // 8-connected: anti-aliasing can leave diagonal-only joins in a stroke.
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          if (!dx && !dy) continue
+          const nx = x + dx
+          const ny = y + dy
+          if (nx < 0 || ny < 0 || nx >= cw || ny >= ch) continue
+          const q = ny * cw + nx
+          if (mask[q] === 1) {
+            mask[q] = 2
+            stack.push(q)
+          } else if (mask[q] === 0 && Math.abs(dx) + Math.abs(dy) === 1) {
+            // Look two pixels out, past the anti-aliased rim, for the outline.
+            const o = at(x + 2 * dx, y + 2 * dy)
+            edge++
+            if (o && Math.max(o[0], o[1], o[2]) < OUTLINE) dark++
+          }
+        }
+      }
+    }
+    const h = g.y1 - g.y0 + 1
+    const w = g.x1 - g.x0 + 1
+    // Digit height is about a quarter of the cell; the outline surrounds it.
+    if (h < 0.15 * box.h || h > 0.36 * box.h || w > 0.3 * box.w) continue
+    if (g.y0 > 0.14 * box.h) continue
+    if (edge === 0 || dark / edge < 0.3) continue
+    glyphs.push(g)
+  }
+  glyphs.sort((a, b) => a.x0 - b.x0)
+  // The number starts at the left edge; its digits follow with small gaps.
+  const run: Glyph[] = []
+  for (const g of glyphs) {
+    if (!run.length) {
+      if (g.x0 > 0.25 * box.w) break
+      run.push(g)
+    } else if (g.x0 - run[run.length - 1].x1 <= 0.09 * box.w) run.push(g)
+    else break
+  }
+  return { glyphs: run, cw }
+}
+
+/** White margins tried around the digits, in output px: tesseract drops some
+ *  lone digits with a thin margin and some short numbers with a wide one. */
+export const MARGINS: readonly [number, number][] = [
+  [10, 10],
+  [70, 40],
+  [30, 20],
+]
+
+/** The digits of `box` as black on white, upscaled, with `margin` [x, y]
+ *  around them; null when the cell shows no number. `digits` is how many
+ *  digit shapes were found, to check the OCR result against. */
+export function digitImage(img: Rgba, box: Box, margin: readonly [number, number] = MARGINS[0]): (Rgba & { digits: number }) | null {
+  const { glyphs, cw } = findGlyphs(img, box)
+  if (!glyphs.length) return null
+  const [padX, padY] = margin
+  const x0 = glyphs[0].x0
+  const x1 = glyphs[glyphs.length - 1].x1
+  const y0 = Math.min(...glyphs.map((g) => g.y0))
+  const y1 = Math.max(...glyphs.map((g) => g.y1))
+  const W = (x1 - x0 + 1) * SCALE + 2 * padX
+  const H = (y1 - y0 + 1) * SCALE + 2 * padY
+  const data = new Uint8ClampedArray(W * H * 4).fill(255)
+  for (const g of glyphs) {
+    for (const p of g.pixels) {
+      const x = (p % cw) - x0
+      const y = Math.floor(p / cw) - y0
+      for (let dy = 0; dy < SCALE; dy++) {
+        for (let dx = 0; dx < SCALE; dx++) {
+          const o = ((padY + y * SCALE + dy) * W + padX + x * SCALE + dx) * 4
+          data[o] = data[o + 1] = data[o + 2] = 0
+        }
+      }
+    }
+  }
+  return { width: W, height: H, data, digits: glyphs.length }
+}
+
+/** Recognises one line of digits; resolves to the raw text. */
+export type DigitReader = (img: Rgba) => Promise<string>
+
+/** Parses OCR output into a stack size: the first run of digits, or null. */
+export function parseCount(text: string): number | null {
+  const m = text.replace(/[oO]/g, '0').replace(/[lI|]/g, '1').match(/\d+/)
+  if (!m) return null
+  const n = Number(m[0])
+  return n > 0 && n < 100000 ? n : null
+}
+
+/** Stack size of the item in `box`: 1 when the cell shows no number. Each
+ *  digit is its own shape, so a reading with as many digits as shapes is
+ *  trusted; otherwise the next margin is tried. */
+export async function readCount(img: Rgba, box: Box, read: DigitReader): Promise<number> {
+  let fallback: number | null = null
+  for (const margin of MARGINS) {
+    const digits = digitImage(img, box, margin)
+    if (!digits) return 1
+    const n = parseCount(await read(digits))
+    if (n !== null && String(n).length === digits.digits) return n
+    fallback ??= n
+  }
+  return fallback ?? 1
+}

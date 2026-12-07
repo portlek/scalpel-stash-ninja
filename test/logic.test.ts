@@ -1,0 +1,125 @@
+import type { PriceEntry } from '@scalpelpoe/plugin-sdk'
+import { describe, expect, it } from 'vitest'
+import { type StashItem, summarize } from '../src/analyze'
+import { parseCount } from '../src/count'
+import { isItemBg, panelRect } from '../src/detect'
+import iconFile from '../src/data/icons.json'
+import { accepted, type IconFile } from '../src/identify'
+import { convert, formatAmount, priceBook } from '../src/prices'
+import { cleanConfig, DEFAULT_CONFIG } from '../src/settings'
+import { distance, fromBase64, SIG, signature, toBase64 } from '../src/signature'
+
+const entries: PriceEntry[] = [
+  { name: 'Divine Orb', category: 'currency', chaosValue: 500 },
+  { name: 'Chaos Orb', category: 'currency', chaosValue: 100 },
+  { name: 'Exalted Orb', category: 'currency', chaosValue: 1 },
+  { name: 'Verisium', category: 'verisium', chaosValue: 0.04 },
+  { name: 'Verisium', category: 'other', chaosValue: 9 },
+]
+
+describe('prices', () => {
+  const book = priceBook(entries, 2)
+
+  it('values PoE2 items in exalted orbs and knows the divine and chaos rates', () => {
+    expect(book.base).toBe('exalted')
+    expect(book.rates).toEqual({ exalted: 1, divine: 500, chaos: 100 })
+    expect(book.value('Verisium')).toBe(0.04)
+    expect(book.value('Mirror of Kalandra')).toBeNull()
+  })
+
+  it('shows divines from one divine up in auto', () => {
+    expect(convert(book, 250, 'auto')).toEqual({ amount: 250, unit: 'exalted' })
+    expect(convert(book, 1000, 'auto')).toEqual({ amount: 2, unit: 'divine' })
+    expect(convert(book, 50, 'chaos')).toEqual({ amount: 0.5, unit: 'chaos' })
+  })
+
+  it('formats amounts compactly', () => {
+    expect(formatAmount(1234)).toBe('1.2k')
+    expect(formatAmount(12.34)).toBe('12.3')
+    expect(formatAmount(0.5)).toBe('0.5')
+    expect(formatAmount(0.001)).toBe('<0.01')
+  })
+})
+
+describe('stack sizes', () => {
+  it('parses OCR text', () => {
+    expect(parseCount('682\n')).toBe(682)
+    expect(parseCount('1O')).toBe(10)
+    expect(parseCount('')).toBeNull()
+    expect(parseCount('0')).toBeNull()
+  })
+})
+
+describe('detection', () => {
+  it('knows the item background', () => {
+    expect(isItemBg(2, 2, 29)).toBe(true)
+    expect(isItemBg(9, 5, 29)).toBe(true)
+    expect(isItemBg(23, 11, 29)).toBe(false) // essence tab art
+    expect(isItemBg(11, 11, 11)).toBe(false) // empty cell
+  })
+
+  it('reads the left part of the window, scaled with its height', () => {
+    expect(panelRect(2560, 1440)).toEqual({ x: 0, y: 115, w: 922, h: 1037 })
+    expect(panelRect(1920, 1080)).toEqual({ x: 0, y: 86, w: 691, h: 778 })
+  })
+})
+
+describe('icons', () => {
+  const file = iconFile as IconFile
+
+  it('ships a signature for every exchange item', () => {
+    expect(file.size).toBe(SIG)
+    expect(file.groups.length).toBeGreaterThan(400)
+    for (const g of file.groups) expect(fromBase64(g.sig).length).toBe(SIG * SIG * 3)
+  })
+
+  it('round-trips signatures and scores identical ones 0', () => {
+    const img = { width: 4, height: 4, data: new Uint8ClampedArray(64).map((_, i) => (i * 37) % 256) }
+    const sig = signature(img)
+    expect(fromBase64(toBase64(sig))).toEqual(sig)
+    expect(distance(sig, sig)).toBe(0)
+  })
+
+  it('accepts close and clear matches only', () => {
+    expect(accepted(8, 20)).toBe(true)
+    expect(accepted(12, 15)).toBe(false) // too close to the runner-up
+    expect(accepted(20, 50)).toBe(true) // far from every other icon
+    expect(accepted(30, 90)).toBe(false) // too far from everything
+  })
+})
+
+describe('summary', () => {
+  const item = (status: StashItem['status'], total: number | null): StashItem => ({
+    box: { x: 0, y: 0, w: 1, h: 1 },
+    status,
+    names: ['x'],
+    count: 1,
+    each: total,
+    total,
+    best: 0,
+    second: 0,
+    nearest: 'x',
+  })
+
+  it('adds up priced items and counts the rest', () => {
+    const s = summarize([item('priced', 10), item('ambiguous', 5), item('unknown', null), item('unpriced', null)])
+    expect(s.total).toBe(15)
+    expect(s.ambiguous).toBe(5)
+    expect(s.priced).toBe(2)
+    expect(s.unknown).toBe(2)
+    expect(s.top.map((i) => i.total)).toEqual([10, 5])
+  })
+})
+
+describe('settings', () => {
+  it('falls back to defaults for missing or invalid values', () => {
+    expect(cleanConfig({})).toEqual(DEFAULT_CONFIG)
+    expect(cleanConfig({ currency: 'mirror', minLabel: -1, showUnknown: 'yes' })).toEqual(DEFAULT_CONFIG)
+    expect(cleanConfig({ currency: 'divine', minLabel: 5, showUnknown: true, showSummary: false })).toEqual({
+      currency: 'divine',
+      minLabel: 5,
+      showUnknown: true,
+      showSummary: false,
+    })
+  })
+})
