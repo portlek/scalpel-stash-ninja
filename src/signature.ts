@@ -62,9 +62,11 @@ export function signature(img: Rgba, x = 0, y = 0, w = img.width, h = img.height
 }
 
 /** Whether signature pixel (`i`, `j`) is compared. The stack size is printed
- *  in the top-left corner of a cell, over the icon, so that corner is skipped. */
+ *  in the top-left corner of a cell, over the icon, and the tier mark of
+ *  Greater and Perfect currency (II, III) in the bottom-right one: both
+ *  corners are skipped. */
 export function compared(i: number, j: number): boolean {
-  return !(j < SIG * 0.4 && i < SIG * 0.7)
+  return !(j < SIG * 0.4 && i < SIG * 0.7) && !(j >= SIG * 0.68 && i >= SIG * 0.68)
 }
 
 /** Weight of colour (hue) differences against brightness differences. Many

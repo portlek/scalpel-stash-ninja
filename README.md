@@ -15,7 +15,7 @@ Open a stash tab and press the hotkey:
 <sub>Drawn by the plugin's own code on test screenshots, with a saved Runes of Aldur price snapshot.</sub>
 
 - Each label is the **total** for the stack: the stack size times the price of one item. Stacks worth a divine or more are **gold**.
-- **Blue labels with ≥** are lower bounds: Greater and Perfect orbs share their base orb's icon, and uncut gems share one icon across levels, so such a stack is valued at the cheapest item it can be.
+- **Blue labels with ≥** are lower bounds: uncut gems share one icon across levels (and a few runes share one icon), so such a stack is valued at the cheapest item it can be. Greater and Perfect orbs share their base orb's icon too, but the tier mark in the cell's corner (II, III) tells them apart.
 - The box beside the stash has the tab total and the most valuable items in it, each item's stacks added up. The league the prices are for (the league selected in Scalpel) is at its top. **Hover a row** to outline that item's slots in the stash.
 - Items that are not traded on the currency exchange (gear, uniques...), that poe.ninja does not list, or that the plugin cannot tell apart with confidence get no label. Turn on **Mark items without a price** to see them with a ?.
 
@@ -23,7 +23,7 @@ Press the hotkey again (or Esc) to hide the prices.
 
 ## What gets priced
 
-Every item poe.ninja tracks on PoE2's currency exchange: currency, fragments, Abyss, uncut and lineage gems, essences, soul cores, idols, runes, Verisium, Ritual, Expedition, Delirium and Breach items, the same categories Scalpel's Price Check uses.
+Every item poe.ninja tracks on PoE2's currency exchange: currency, fragments, Abyss, uncut and lineage gems, essences, soul cores, idols, runes, Verisium, Ritual, Expedition, Delirium and Breach items, the same categories Scalpel's Price Check uses. Other exchange items (Forgemarks, Wombgifts...) are recognised too and marked "–" when Scalpel's price data has no price for them.
 
 ## Settings
 
@@ -54,13 +54,13 @@ Needs Scalpel 1.0.7 or newer on Windows. The game must run windowed or windowed 
 Pressing the hotkey takes one picture of the game window. It sends nothing to the game: no key presses, no mouse movement, no item copying.
 
 1. **Finding items.** PoE paints a flat navy background behind every item in a stash, whatever the tab type, and nowhere else in the stash panel. The navy areas are the items. Cells whose icon splits the navy into pieces are put back together on the tab's grid.
-2. **Recognising them.** Each cell is shrunk to a 16×16 colour signature and compared with the signatures of every exchange item's icon (`src/data/icons.json`, built from poe.ninja's item list). A match must be close and clearly better than the runner-up. Runes, soul cores and essences of one family share most of their picture, so for those the cell is also compared on just the pixels where the two closest icons differ (a rune's glyph, an essence's tint). Otherwise the cell gets no price.
-3. **Stack sizes.** The white, outlined digits in the cell's corner are cut out from the icon and read with [tesseract.js](https://github.com/naptha/tesseract.js). A reading is trusted when it has as many digits as there are digit shapes.
+2. **Recognising them.** Each cell is shrunk to a 16×16 colour signature and compared with the signatures of every exchange item's icon (`src/data/icons.json`, built from poe.ninja's item list). A match must be close and clearly better than the runner-up. Runes, soul cores and essences of one family share most of their picture, so for those the cell is also compared on just the pixels where the two closest icons differ (a rune's glyph, an essence's tint). Otherwise the cell gets no price. Greater and Perfect orbs share their base orb's icon: the bars of the tier mark in the bottom-right corner (II, III) pick the tier.
+3. **Stack sizes.** The white, outlined digits in the cell's corner are cut out from the icon and read with [tesseract.js](https://github.com/naptha/tesseract.js). A reading is trusted when it has as many digits as there are digit shapes; otherwise each digit is read on its own.
 4. **Prices** come from the poe.ninja snapshot Scalpel already keeps for Price Check, for the league selected in Scalpel. The labels are drawn on Scalpel's click-through annotation overlay.
 
 PoE2 has no stash API for third-party tools (GGG's account stash endpoints are PoE1 only), which is why the stash is read from the screen.
 
-The first run downloads the OCR engine and English data (a few MB) from jsDelivr; they are cached after that. Screenshots never leave your machine.
+The first run downloads the OCR engine and English data (a few MB) from jsDelivr; they are cached after that. Every few hours the plugin also checks this repository for a newer `icons.json` (GitHub's raw file host). Screenshots never leave your machine.
 
 ## Development
 
@@ -68,13 +68,13 @@ The first run downloads the OCR engine and English data (a few MB) from jsDelivr
 npm install
 npm test                 # logic tests + end-to-end runs on the testdata/ screenshots
 npm run typecheck
-npm run icons            # rebuild src/data/icons.json from poe.ninja (Node 23.6+)
+npm run icons            # rebuild src/data/icons.json from the trade site and poe.ninja (Node 23.6+)
 npm run install:scalpel  # build and copy into %APPDATA%\Scalpel\plugins, then restart Scalpel
 ```
 
 `npm test` writes the screenshots with the labels drawn on them, and a log per image, to `test-output/`. `testdata/prices.json` is a saved poe.ninja snapshot in Scalpel's price format.
 
-Re-run `npm run icons` when a league adds exchange items: it reads every softcore league poe.ninja lists, so items of the new league and the old ones are both covered.
+A league's new exchange items need no plugin release: the `Icons` workflow rebuilds `src/data/icons.json` every day (it reads every softcore league poe.ninja lists, and the trade site's exchange items) and commits it when something changed, and the plugin downloads the newer file from this repository every few hours. The icons come from the trade site's static data, the PoE CDN pictures the game draws; poe.ninja's own pictures are a fallback.
 
 ## License
 

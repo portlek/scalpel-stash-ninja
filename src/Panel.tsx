@@ -201,8 +201,8 @@ function AboutBox() {
       <div style={{ color: dim, lineHeight: 1.5 }}>
         Items poe.ninja tracks on PoE2's currency exchange (currency, essences, runes, soul cores, omens, catalysts, fragments and the
         rest), in any tab type: normal, quad and special tabs. Items are recognised by their icon, stack sizes are read from the cell.
-        Labels in blue (≥) are lower bounds: Greater and Perfect orbs share their base orb's icon, so they are valued as the cheapest of
-        them. Icon data: {currentIcons().file.builtAt}, {currentIcons().groups.length} icons.
+        Labels in blue (≥) are lower bounds: uncut gems share one icon across levels, so they are valued as the cheapest of them. Greater
+        and Perfect orbs are told apart by their tier mark (II, III). Icon data: {currentIcons().file.builtAt}, {currentIcons().groups.length} icons.
       </div>
     </div>
   )

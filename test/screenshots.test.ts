@@ -236,3 +236,30 @@ describe('idol tab', () => {
     ])
   }, 120_000)
 })
+
+describe('currency tab, live capture', () => {
+  // Greater and Perfect orbs share the base orb's icon; their tier mark (II,
+  // III) tells them apart. The Perfect column's gold-framed slots are wider
+  // than their icon.
+  it('tells tiers apart by their mark', async () => {
+    const { a } = await run('currency-tab-live')
+    const named = byPlace(a)
+    expect(named.get('50,252')).toBe('25x Orb of Transmutation')
+    expect(named.get('132,253')).toBe('7x Greater Orb of Transmutation')
+    expect(named.get('204,252')).toBe('14x Perfect Orb of Transmutation')
+    expect(named.get('50,342')).toBe('3x Orb of Augmentation')
+    expect(named.get('132,343')).toBe('50x Greater Orb of Augmentation')
+    expect(named.get('204,343')).toBe('11x Perfect Orb of Augmentation')
+    expect(named.get('50,432')).toBe('94x Regal Orb')
+    expect(named.get('132,433')).toBe('34x Greater Regal Orb')
+    expect(named.get('50,522')).toBe('235x Exalted Orb')
+    expect(named.get('132,522')).toBe('25x Greater Exalted Orb')
+    expect(named.get('204,522')).toBe('2x Perfect Exalted Orb')
+    expect(named.get('50,612')).toBe('135x Chaos Orb')
+    expect(named.get('132,613')).toBe('13x Greater Chaos Orb')
+    // Forgemarks, this league's new exchange items.
+    expect(named.get('168,882')).toBe('2x Crimson Leather')
+    expect(named.get('248,882')).toBe('3x Scarlet Hide')
+    expect(a.items.filter((i) => i.status === 'unknown').length).toBe(0)
+  }, 120_000)
+})

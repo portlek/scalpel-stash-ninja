@@ -12,6 +12,10 @@ import type { Rgba } from './signature'
 const AREA = { w: 0.85, h: 0.45 }
 /** Pixels at least this bright in every channel can be digit strokes. */
 const INK = 190
+/** In a second pass, dimmer pixels joined to strokes are strokes too: thin
+ *  digits (1-2 px wide in some captures) break apart at INK alone, but the
+ *  dimmer pixels can also join a digit to a bright part of the icon. */
+const INK_WEAK = 155
 /** Outline pixels are darker than this in every channel. */
 const OUTLINE = 75
 /** Upscaling before OCR: tesseract reads 20-40 px tall digits best. */
@@ -25,8 +29,15 @@ interface Glyph {
   pixels: number[]
 }
 
-/** White blobs in the corner of `box` that look like digits, left to right. */
-export function findGlyphs(img: Rgba, box: Box): { glyphs: Glyph[]; cw: number } {
+export interface Glyphs {
+  glyphs: Glyph[]
+  /** Width of the corner area the pixel indices of the glyphs refer to. */
+  cw: number
+}
+
+/** White blobs in the corner of `box` that look like digits, left to right.
+ *  `weak`: grow strokes into dimmer pixels too (see INK_WEAK). */
+export function findGlyphs(img: Rgba, box: Box, weak = false): Glyphs {
   const cw = Math.max(1, Math.round(box.w * AREA.w))
   const ch = Math.max(1, Math.round(box.h * AREA.h))
   const at = (x: number, y: number) => {
@@ -40,7 +51,9 @@ export function findGlyphs(img: Rgba, box: Box): { glyphs: Glyph[]; cw: number }
   for (let y = 0; y < ch; y++) {
     for (let x = 0; x < cw; x++) {
       const p = at(x, y)
-      if (p && Math.min(p[0], p[1], p[2]) >= INK) mask[y * cw + x] = 1
+      const m = p ? Math.min(p[0], p[1], p[2]) : 0
+      if (m >= INK) mask[y * cw + x] = 1
+      else if (weak && m >= INK_WEAK) mask[y * cw + x] = 3
     }
   }
   const glyphs: Glyph[] = []
@@ -69,7 +82,7 @@ export function findGlyphs(img: Rgba, box: Box): { glyphs: Glyph[]; cw: number }
           const ny = y + dy
           if (nx < 0 || ny < 0 || nx >= cw || ny >= ch) continue
           const q = ny * cw + nx
-          if (mask[q] === 1) {
+          if (mask[q] === 1 || mask[q] === 3) {
             mask[q] = 2
             stack.push(q)
           } else if (mask[q] === 0 && Math.abs(dx) + Math.abs(dy) === 1) {
@@ -113,8 +126,13 @@ export const MARGINS: readonly [number, number][] = [
 /** The digits of `box` as black on white, upscaled, with `margin` [x, y]
  *  around them; null when the cell shows no number. `digits` is how many
  *  digit shapes were found, to check the OCR result against. */
-export function digitImage(img: Rgba, box: Box, margin: readonly [number, number] = MARGINS[0]): (Rgba & { digits: number }) | null {
-  const { glyphs, cw } = findGlyphs(img, box)
+export function digitImage(
+  img: Rgba,
+  box: Box,
+  margin: readonly [number, number] = MARGINS[0],
+  found: Glyphs = digitShapes(img, box),
+): (Rgba & { digits: number }) | null {
+  const { glyphs, cw } = found
   if (!glyphs.length) return null
   const [padX, padY] = margin
   const x0 = glyphs[0].x0
@@ -150,17 +168,54 @@ export function parseCount(text: string): number | null {
   return n > 0 && n < 100000 ? n : null
 }
 
+/** The digit shapes of `box`: of the two passes (bright pixels only, and
+ *  dimmer ones joined to them), the one that finds more shapes. A digit
+ *  that falls apart at the bright pixels alone is lost or too small; on a
+ *  tie the bright pass is kept, where a digit cannot take in the icon. */
+export function digitShapes(img: Rgba, box: Box): Glyphs {
+  const strong = findGlyphs(img, box)
+  const weak = findGlyphs(img, box, true)
+  return weak.glyphs.length > strong.glyphs.length ? weak : strong
+}
+
+/** Parses OCR output of one digit shape: the digit, or null. */
+export function parseDigit(text: string): number | null {
+  const t = text.replace(/[oO]/g, '0').replace(/[lI|]/g, '1').replace(/\s/g, '')
+  return /^\d$/.test(t) ? Number(t) : null
+}
+
 /** Stack size of the item in `box`: 1 when the cell shows no number. Each
  *  digit is its own shape, so a reading with as many digits as shapes is
- *  trusted; otherwise the next margin is tried. */
+ *  trusted; otherwise the next margin is tried, then each digit on its own
+ *  (tesseract reads some repeated digits, "11", as one). */
 export async function readCount(img: Rgba, box: Box, read: DigitReader): Promise<number> {
+  const found = digitShapes(img, box)
+  if (!found.glyphs.length) return 1
   let fallback: number | null = null
   for (const margin of MARGINS) {
-    const digits = digitImage(img, box, margin)
-    if (!digits) return 1
+    const digits = digitImage(img, box, margin, found)!
     const n = parseCount(await read(digits))
     if (n !== null && String(n).length === digits.digits) return n
     fallback ??= n
+  }
+  if (found.glyphs.length > 1) {
+    let text = ''
+    for (const g of found.glyphs) {
+      let digit: number | null = null
+      for (const margin of MARGINS) {
+        const n = parseDigit(await read(digitImage(img, box, margin, { glyphs: [g], cw: found.cw })!))
+        if (n !== null) {
+          digit = n
+          break
+        }
+      }
+      if (digit === null) {
+        text = ''
+        break
+      }
+      text += digit
+    }
+    if (text) return Number(text)
   }
   return fallback ?? 1
 }

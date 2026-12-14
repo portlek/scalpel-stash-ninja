@@ -53,6 +53,8 @@ export interface Identified {
   apart: number
   /** Best icon even when rejected (for the debug log). */
   nearest: IconGroup
+  /** Where the icon was found: its area in frame px. */
+  at: Box
 }
 
 /** `apart`: how many times closer the cell is to the best icon than to its
@@ -78,7 +80,7 @@ export function identify(img: Rgba, box: Box, cell: number, icons: IconGroup[]):
   const ix = Math.round(box.x + (box.w - iw) / 2)
   const iy = Math.round(box.y + (box.h - ih) / 2)
   const candidates = icons.filter((g) => g.w === w && g.h === h)
-  if (!candidates.length) return { group: null, best: Infinity, second: Infinity, apart: 0, nearest: icons[0] }
+  if (!candidates.length) return { group: null, best: Infinity, second: Infinity, apart: 0, nearest: icons[0], at: { x: ix, y: iy, w: iw, h: ih } }
 
   const base = signature(img, ix, iy, iw, ih)
   const shortlist = candidates
@@ -86,16 +88,20 @@ export function identify(img: Rgba, box: Box, cell: number, icons: IconGroup[]):
     .sort((a, b) => a.d - b.d)
     .slice(0, SHORTLIST)
   // Box edges can be a pixel or two off: try small shifts for the shortlist.
-  const sigs: Uint8Array[] = []
-  for (let dy = -SHIFT; dy <= SHIFT; dy++) {
-    for (let dx = -SHIFT; dx <= SHIFT; dx++) sigs.push(dx || dy ? signature(img, ix + dx, iy + dy, iw, ih) : base)
+  // A box wider than its icon (a gold-framed slot, or navy from beside the
+  // slot taken in) may hold the icon anywhere in it: try every place.
+  const rx = SHIFT + Math.max(0, Math.ceil((box.w - iw) / 2))
+  const ry = SHIFT + Math.max(0, Math.ceil((box.h - ih) / 2))
+  const sigs: { sig: Uint8Array; dx: number; dy: number }[] = []
+  for (let dy = -ry; dy <= ry; dy++) {
+    for (let dx = -rx; dx <= rx; dx++) sigs.push({ sig: dx || dy ? signature(img, ix + dx, iy + dy, iw, ih) : base, dx, dy })
   }
   const scored = shortlist
     .map(({ g }) => {
       let d = Infinity
-      let at = base
+      let at = sigs[0]
       for (const s of sigs) {
-        const ds = distance(s, g.sig)
+        const ds = distance(s.sig, g.sig)
         if (ds < d) {
           d = ds
           at = s
@@ -111,8 +117,9 @@ export function identify(img: Rgba, box: Box, cell: number, icons: IconGroup[]):
   for (const other of scored.slice(1)) {
     if (other.d >= best.d * CLEAR.ratio) continue
     const mask = differences(best.g.sig, other.g.sig, LOOKALIKE.share)
-    const near = distance(best.at, best.g.sig, mask)
-    apart = Math.min(apart, near > 0 ? distance(best.at, other.g.sig, mask) / near : Infinity)
+    const near = distance(best.at.sig, best.g.sig, mask)
+    apart = Math.min(apart, near > 0 ? distance(best.at.sig, other.g.sig, mask) / near : Infinity)
   }
-  return { group: accepted(best.d, second, apart) ? best.g : null, best: best.d, second, apart, nearest: best.g }
+  const at = { x: ix + best.at.dx, y: iy + best.at.dy, w: iw, h: ih }
+  return { group: accepted(best.d, second, apart) ? best.g : null, best: best.d, second, apart, nearest: best.g, at }
 }

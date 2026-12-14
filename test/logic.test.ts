@@ -1,13 +1,14 @@
 import type { PriceEntry } from '@scalpelpoe/plugin-sdk'
 import { describe, expect, it } from 'vitest'
 import { type StashItem, summarize } from '../src/analyze'
-import { parseCount } from '../src/count'
+import { parseCount, parseDigit } from '../src/count'
 import { isItemBg, panelRect } from '../src/detect'
 import iconFile from '../src/data/icons.json'
 import { accepted, type IconFile } from '../src/identify'
 import { usable } from '../src/icons'
 import { convert, formatAmount, priceBook } from '../src/prices'
 import { cleanConfig, DEFAULT_CONFIG } from '../src/settings'
+import { byTier } from '../src/tier'
 import { distance, fromBase64, SIG, signature, toBase64 } from '../src/signature'
 
 const entries: PriceEntry[] = [
@@ -48,6 +49,28 @@ describe('stack sizes', () => {
     expect(parseCount('1O')).toBe(10)
     expect(parseCount('')).toBeNull()
     expect(parseCount('0')).toBeNull()
+  })
+
+  it('parses one digit read on its own', () => {
+    expect(parseDigit('1\n')).toBe(1)
+    expect(parseDigit('O')).toBe(0)
+    expect(parseDigit('')).toBeNull()
+    expect(parseDigit('11')).toBeNull()
+  })
+})
+
+describe('tier marks', () => {
+  const orbs = ['Greater Orb of Transmutation', 'Orb of Transmutation', 'Perfect Orb of Transmutation']
+  it('names the tier the mark shows', () => {
+    expect(byTier(orbs, 0)).toEqual(['Orb of Transmutation'])
+    expect(byTier(orbs, 2)).toEqual(['Greater Orb of Transmutation'])
+    expect(byTier(orbs, 3)).toEqual(['Perfect Orb of Transmutation'])
+  })
+  it('leaves items that are not one item in tiers alone', () => {
+    const shared = ['Ancient Rune of Extraction', 'Ancient Rune of Splinters']
+    expect(byTier(shared, 2)).toEqual(shared)
+    expect(byTier(['Greater Regal Orb', 'Regal Orb'], 3)).toEqual(['Greater Regal Orb', 'Regal Orb'])
+    expect(byTier(['Divine Orb'], 3)).toEqual(['Divine Orb'])
   })
 })
 
