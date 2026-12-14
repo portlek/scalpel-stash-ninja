@@ -141,9 +141,12 @@ describe('essence tab', () => {
     expect(named.get('280,325')).toBe('3x Perfect Essence of the Mind')
     expect(named.get('761,811')).toBe('2x Perfect Essence of the Infinite')
     expect(named.get('451,892')).toBe('1x Essence of Insanity')
-    // Lesser essences poe.ninja does not track must not be passed off as others.
-    expect(named.has('63,243')).toBe(false)
-    expect(named.size).toBeGreaterThanOrEqual(28)
+    // Lesser essences, and essences added by later leagues.
+    expect(named.get('63,243')).toBe('1x Lesser Essence of the Body')
+    expect(named.get('135,324')).toBe('1x Essence of the Mind')
+    expect(named.get('208,325')).toBe('15x Greater Essence of the Mind')
+    expect(named.get('616,729')).toBe('1x Essence of Battle')
+    expect(named.size).toBeGreaterThanOrEqual(36)
   }, 120_000)
 })
 
@@ -164,9 +167,13 @@ describe('rune tab', () => {
     expect(named.get('492,677')).toBe('1x Greater Ward Rune')
     expect(named.get('50,496')).toBe('1x Lesser Rebirth Rune')
     expect(named.get('500,875')).toBe("1x The Greatwolf's Rune of Willpower")
-    // Lesser Glacial Rune: poe.ninja does not list it, so it is not passed off as its lookalikes.
-    expect(named.has('329,316')).toBe(false)
-    expect(named.size).toBeGreaterThanOrEqual(26)
+    // Runes poe.ninja did not list when the icons were first built.
+    expect(named.get('329,316')).toBe('1x Lesser Glacial Rune')
+    expect(named.get('608,406')).toBe('2x Lesser Mind Rune')
+    expect(named.get('329,496')).toBe('1x Lesser Inspiration Rune')
+    expect(named.get('411,497')).toBe('1x Inspiration Rune')
+    expect(named.get('690,497')).toBe('2x Stone Rune')
+    expect(named.size).toBeGreaterThanOrEqual(30)
   }, 120_000)
 })
 
@@ -187,7 +194,12 @@ describe('rune tab, live capture', () => {
 describe('rune tab, warding and ancient runes', () => {
   it('recognises each', async () => {
     const { a } = await run('runes-tab-2')
-    expect(describeItems(a)).toEqual(['1x Warding Rune of Equinox', '1x Ancient Rune of Splinters', '1x Ancient Rune of Decay'])
+    // Splinters and Extraction share one icon.
+    expect(describeItems(a)).toEqual([
+      '1x Warding Rune of Equinox',
+      '1x Ancient Rune of Extraction / Ancient Rune of Splinters',
+      '1x Ancient Rune of Decay',
+    ])
   }, 120_000)
 })
 
@@ -215,8 +227,8 @@ describe('idol tab', () => {
       '1x Wolf Idol',
       '2x Boar Idol',
       '1x Bear Idol',
-      '?', // not on poe.ninja
-      '?', // not on poe.ninja
+      '1x Panther Idol',
+      '1x Stoat Idol',
       '1x Idol of Eeshta',
       '1x Idol of Egrin',
       '1x Idol of Alira',

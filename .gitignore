@@ -8,3 +8,4 @@ test-output
 *.log
 .scratch
 *.traineddata
+test/*.local.test.ts
