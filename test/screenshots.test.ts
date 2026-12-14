@@ -300,3 +300,16 @@ describe('rune tab, live capture of the first page', () => {
     for (const it of a.items) for (const other of a.items) if (it !== other) expect(Math.abs(it.box.x - other.box.x) < 40 && Math.abs(it.box.y - other.box.y) < 40).toBe(false)
   }, 120_000)
 })
+
+describe('rune tab, live capture of the second page', () => {
+  it('recognises warding, ancient and lineage runes', async () => {
+    const { a } = await run('runes-tab-live-3')
+    const named = byPlace(a)
+    expect(named.get('230,406')).toBe('1x Warding Rune of Nourishment')
+    expect(named.get('321,506')).toBe('5x Ancient Rune of Shattering')
+    expect(named.get('51,686')).toBe('1x Rune of Vitality')
+    // GGG draws these two with one picture.
+    expect(named.get('231,686')).toBe('4x Rune of Acrobatics / Rune of Liberation')
+    expect(a.items.filter((i) => i.status === 'unknown').length).toBe(0)
+  }, 120_000)
+})
