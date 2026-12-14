@@ -23,6 +23,9 @@ export interface Box {
  *  headers to below the largest tab layout. */
 export const PANEL = { x0: 0, x1: 0.64, y0: 0.08, y1: 0.8 }
 
+/** Side of a plain stash cell, as a fraction of the game height (69 px at 1440p). */
+export const CELL = 69 / 1440
+
 export function panelRect(width: number, height: number): Box {
   const x = Math.round(PANEL.x0 * height)
   const y = Math.round(PANEL.y0 * height)
@@ -52,7 +55,7 @@ interface Blob extends Box {
 }
 
 /** 4-connected navy areas inside `area`. */
-function blobs(img: Rgba, area: Box): Blob[] {
+export function blobs(img: Rgba, area: Box): Blob[] {
   const { x: ax, y: ay, w: W, h: H } = area
   const mask = new Uint8Array(W * H)
   for (let y = 0; y < H; y++) {
@@ -158,6 +161,19 @@ function snap(a: number, len: number, lattice: number[], step: number, size: num
   return null
 }
 
+/** The grid row (its lattice start) whose span holds `center`, of the rows
+ *  where a whole cell showed: an extrapolated row could cut through the cells
+ *  of a tab section with its own offset. */
+function rowOf(center: number, rows: number[], size: number): number | null {
+  // Rows of sections side by side can overlap: the one centred nearest.
+  let best: number | null = null
+  for (const c of rows) {
+    if (c - 3 > center || center > c + size + 3) continue
+    if (best === null || Math.abs(center - c - size / 2) < Math.abs(center - best - size / 2)) best = c
+  }
+  return best
+}
+
 function overlap(a: Box, b: Box): number {
   const w = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x)
   const h = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y)
@@ -181,8 +197,9 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
   // A cell whose navy shows as one piece: a solid-ish square.
   const minSide = Math.max(16, area.h / 40)
   const squares = all.filter((b) => b.w >= minSide && Math.abs(b.w - b.h) <= 3 && b.n >= 0.25 * b.w * b.h && framesIcon(img, b))
-  if (!squares.length) return { items: [], cell: 0 }
-  const size = median(squares.map((b) => b.w))
+  // With no such square (a tab holding one item whose icon splits its navy),
+  // the cell size follows from the game height.
+  const size = squares.length ? median(squares.map((b) => b.w)) : Math.round(CELL * img.height)
 
   // Whole items: about one cell, or a multiple of it for larger items.
   const items: Box[] = all
@@ -207,21 +224,47 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
   const pieces = all
     .filter((b) => b.n >= minPiece && b.w <= size + 3 && b.h <= size + 3 && !items.some((it) => contains(it, b)))
     .sort((a, b) => b.n - a.n)
-  const groups: Box[] = []
+  // A piece belongs to the grid row its centre lies in. A glowing icon (a
+  // Greater rune) leaves navy only in the corners of its cell: the bottom
+  // pieces of one cell and the top pieces of the cell below would fit in one
+  // cell's span too. (Columns are no help: tab sections side by side and one
+  // above the other have their own column offsets.) Within a row, or among
+  // the pieces in no known row, the pieces that fit in one cell are grouped.
+  const rows = new Map<number | null, Blob[]>()
   for (const p of pieces) {
-    const g = groups.find((q) => {
-      const x0 = Math.min(q.x, p.x)
-      const y0 = Math.min(q.y, p.y)
-      return Math.max(q.x + q.w, p.x + p.w) - x0 <= size + 3 && Math.max(q.y + q.h, p.y + p.h) - y0 <= size + 3
-    })
-    if (g) {
-      const x1 = Math.max(g.x + g.w, p.x + p.w)
-      const y1 = Math.max(g.y + g.h, p.y + p.h)
-      g.x = Math.min(g.x, p.x)
-      g.y = Math.min(g.y, p.y)
-      g.w = x1 - g.x
-      g.h = y1 - g.y
-    } else groups.push({ ...p })
+    const row = rowOf(p.y + p.h / 2, ys, size)
+    rows.set(row, [...(rows.get(row) ?? []), p])
+  }
+  // Pieces of one cell can also fit in a cell's span with a piece of the
+  // cell beside it (the right pieces of one with the left strip of the next).
+  // A cell's pieces together span about the whole cell: a piece joins the
+  // group it makes the most cell-like.
+  const groups: Box[] = []
+  for (const row of rows.values()) {
+    const inRow: Box[] = []
+    for (const p of row) {
+      let g: Box | null = null
+      let best = Infinity
+      for (const q of inRow) {
+        const w = Math.max(q.x + q.w, p.x + p.w) - Math.min(q.x, p.x)
+        const h = Math.max(q.y + q.h, p.y + p.h) - Math.min(q.y, p.y)
+        if (w > size + 3 || h > size + 3) continue
+        const off = Math.abs(size - w) + Math.abs(size - h)
+        if (off < best) {
+          best = off
+          g = q
+        }
+      }
+      if (g) {
+        const x1 = Math.max(g.x + g.w, p.x + p.w)
+        const y1 = Math.max(g.y + g.h, p.y + p.h)
+        g.x = Math.min(g.x, p.x)
+        g.y = Math.min(g.y, p.y)
+        g.w = x1 - g.x
+        g.h = y1 - g.y
+      } else inRow.push({ x: p.x, y: p.y, w: p.w, h: p.h })
+    }
+    groups.push(...inRow)
   }
   for (const g of groups) {
     const cx = snap(g.x, g.w, xs, stepX, size)

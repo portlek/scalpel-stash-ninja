@@ -34,11 +34,15 @@ export const CLEAR = { distance: 22, ratio: 2.2 }
  *  icon differs from each close runner-up (its glyph, its tint), the cell is
  *  this many times closer to the best one. Runner-ups count while within
  *  CLEAR.ratio of the best; `share` is the part of the icon compared. */
-export const LOOKALIKE = { ratio: 1.3, share: 0.25 }
+export const LOOKALIKE = { ratio: 1.15, share: 0.25 }
+/** A far match (glowing icons, Perfect essences): no farther than this, and
+ *  both the runner-up and, on the pixels they differ in, the nearest
+ *  lookalike clearly farther. */
+export const FAR = { distance: 30, ratio: 1.3, apart: 2 }
 /** Icons refined with small shifts after the first pass. */
 const SHORTLIST = 6
 /** Shifts tried, in frame px, to line the cell up with the icon. */
-const SHIFT = 2
+const SHIFT = 4
 
 export interface Identified {
   /** The matched icon, or null when no icon is close and clear enough. */
@@ -60,7 +64,8 @@ export function accepted(best: number, second: number, apart = 0): boolean {
   const ratio = best > 0 ? second / best : Infinity
   return (
     (best <= CLOSE.distance && ratio >= CLOSE.ratio) ||
-    (best <= CLEAR.distance && (ratio >= CLEAR.ratio || apart >= LOOKALIKE.ratio))
+    (best <= CLEAR.distance && (ratio >= CLEAR.ratio || apart >= LOOKALIKE.ratio)) ||
+    (best <= FAR.distance && ratio >= FAR.ratio && apart >= FAR.apart)
   )
 }
 

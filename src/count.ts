@@ -16,6 +16,9 @@ const INK = 190
  *  digits (1-2 px wide in some captures) break apart at INK alone, but the
  *  dimmer pixels can also join a digit to a bright part of the icon. */
 const INK_WEAK = 155
+/** In that pass a digit is still mostly bright pixels; an edge of the icon
+ *  joined up through dimmer ones is not. */
+const STRONG_SHARE = 0.6
 /** Outline pixels are darker than this in every channel. */
 const OUTLINE = 75
 /** Upscaling before OCR: tesseract reads 20-40 px tall digits best. */
@@ -56,6 +59,7 @@ export function findGlyphs(img: Rgba, box: Box, weak = false): Glyphs {
       else if (weak && m >= INK_WEAK) mask[y * cw + x] = 3
     }
   }
+  const bright = mask.slice()
   const glyphs: Glyph[] = []
   const stack: number[] = []
   for (let s = 0; s < cw * ch; s++) {
@@ -65,11 +69,13 @@ export function findGlyphs(img: Rgba, box: Box, weak = false): Glyphs {
     const g: Glyph = { x0: cw, y0: ch, x1: -1, y1: -1, pixels: [] }
     let edge = 0
     let dark = 0
+    let strong = 0
     while (stack.length) {
       const p = stack.pop()!
       const x = p % cw
       const y = (p - x) / cw
       g.pixels.push(p)
+      if (bright[p] === 1) strong++
       g.x0 = Math.min(g.x0, x)
       g.x1 = Math.max(g.x1, x)
       g.y0 = Math.min(g.y0, y)
@@ -100,6 +106,7 @@ export function findGlyphs(img: Rgba, box: Box, weak = false): Glyphs {
     if (h < 0.15 * box.h || h > 0.36 * box.h || w > 0.3 * box.w) continue
     if (g.y0 > 0.14 * box.h) continue
     if (edge === 0 || dark / edge < 0.3) continue
+    if (strong < STRONG_SHARE * g.pixels.length) continue
     glyphs.push(g)
   }
   glyphs.sort((a, b) => a.x0 - b.x0)

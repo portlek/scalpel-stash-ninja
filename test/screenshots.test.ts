@@ -263,3 +263,40 @@ describe('currency tab, live capture', () => {
     expect(a.items.filter((i) => i.status === 'unknown').length).toBe(0)
   }, 120_000)
 })
+
+describe('regular tab, live capture', () => {
+  // Thin stack digits, next to bright edges of the icon.
+  it('reads stack sizes without taking in the icon', async () => {
+    const { a } = await run('regular-tab-live')
+    const named = byPlace(a)
+    expect(named.get('24,170')).toBe('26x Exceptional Verisium')
+    expect(named.get('24,240')).toBe('10x Vorana\'s Crest of the Scythe')
+    expect(named.get('24,380')).toBe('2x Expansive Alloy')
+    expect(named.get('94,380')).toBe('2x Mystic Alloy')
+    expect(named.get('94,730')).toBe('2x Olroth\'s Crest of the Sun')
+    expect(named.get('24,800')).toBe('2x Prismatic Alloy')
+    expect(named.get('24,870')).toBe('430x Verisium')
+  }, 120_000)
+})
+
+describe('rune tab, live capture of the first page', () => {
+  // Greater runes glow over most of their navy, leaving it in the corners:
+  // each cell must come out as one box, not one per row of corners.
+  it('finds one box per glowing rune', async () => {
+    const { a } = await run('runes-tab-live-2')
+    const named = byPlace(a)
+    expect(named.get('214,316')).toBe('19x Greater Desert Rune')
+    expect(named.get('494,316')).toBe('14x Greater Glacial Rune')
+    expect(named.get('772,316')).toBe('18x Greater Storm Rune')
+    expect(named.get('214,406')).toBe('1x Greater Iron Rune')
+    expect(named.get('494,406')).toBe('1x Greater Body Rune')
+    expect(named.get('772,496')).toBe('3x Greater Stone Rune')
+    // The purple section: no cell in it shows its navy whole.
+    expect(named.get('590,785')).toBe("2x Farrul's Rune of the Hunt")
+    expect(named.get('681,785')).toBe("1x Thane Myrk's Rune of Summer")
+    expect(named.get('591,965')).toBe("4x Fenumus' Rune of Draining")
+    expect(a.items.length).toBe(28)
+    expect(a.items.filter((i) => i.status === 'unknown').length).toBe(0)
+    for (const it of a.items) for (const other of a.items) if (it !== other) expect(Math.abs(it.box.x - other.box.x) < 40 && Math.abs(it.box.y - other.box.y) < 40).toBe(false)
+  }, 120_000)
+})
