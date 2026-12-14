@@ -60,7 +60,7 @@ Pressing the hotkey takes one picture of the game window. It sends nothing to th
 
 PoE2 has no stash API for third-party tools (GGG's account stash endpoints are PoE1 only), which is why the stash is read from the screen.
 
-The first run downloads the OCR engine and English data (a few MB) from jsDelivr; they are cached after that. Every few hours the plugin also checks this repository for a newer `icons.json` (GitHub's raw file host). Screenshots never leave your machine.
+The first run downloads the OCR engine and English data (a few MB) from jsDelivr; they are cached after that. Screenshots never leave your machine.
 
 ## Development
 
@@ -74,7 +74,7 @@ npm run install:scalpel  # build and copy into %APPDATA%\Scalpel\plugins, then r
 
 `npm test` writes the screenshots with the labels drawn on them, and a log per image, to `test-output/`. `testdata/prices.json` is a saved poe.ninja snapshot in Scalpel's price format.
 
-A league's new exchange items need no plugin release: the `Icons` workflow rebuilds `src/data/icons.json` every day (it reads every softcore league poe.ninja lists, and the trade site's exchange items) and commits it when something changed, and the plugin downloads the newer file from this repository every few hours. The icons come from the trade site's static data, the PoE CDN pictures the game draws; poe.ninja's own pictures are a fallback.
+Re-run `npm run icons` when a league adds exchange items: it reads every softcore league poe.ninja lists and the trade site's exchange items, so items of the new league and the old ones are both covered. The icons come from the trade site's static data, the PoE CDN pictures the game draws; poe.ninja's own pictures are a fallback.
 
 ## License
 

@@ -5,13 +5,16 @@ import { createWorker } from 'tesseract.js'
 import { analyze, locate, summarize } from './analyze'
 import { panelRect, stashRight } from './detect'
 import type { DigitReader } from './count'
-import { currentIcons, refreshIcons } from './icons'
+import iconFile from './data/icons.json'
+import { type IconFile, loadIcons } from './identify'
 import { DIGIT_PARAMS, readerPool, tesseractReader } from './ocr'
 import { priceBook } from './prices'
 import { canvasMeasure, HOVER, renderPending, renderPrices } from './render'
 import { loadConfig, STORAGE_LAST_FRAME, STORAGE_LAST_LOG } from './settings'
 import type { Rgba } from './signature'
 import { grabGameFrame } from './stream'
+
+const icons = loadIcons(iconFile as IconFile)
 
 /** The capture fallback reads this much of the window width (in game
  *  heights): the stash panel, on the left. */
@@ -45,7 +48,7 @@ function getReader(): Promise<DigitReader> {
   return readerPromise
 }
 
-/** Plugin storage holds at most 5 MB in all (icons.json takes ~0.7 MB). */
+/** Plugin storage holds at most 5 MB in all. */
 const FRAME_MAX_CHARS = 3_500_000
 
 /** Developer mode only: keep the stash area of the last capture (an image
@@ -192,11 +195,10 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     show(renderPending(located.boxes, frame.width, frame.height, readerPromise ? 'pricing…' : 'loading OCR…'), frame)
 
     try {
-      const [read, cfg, snap] = await Promise.all([getReader(), loadConfig(ctx), getSnapshot(ctx), refreshIcons(ctx)])
+      const [read, cfg, snap] = await Promise.all([getReader(), loadConfig(ctx), getSnapshot(ctx)])
       const tOcr = performance.now()
       const book = priceBook(snap.prices, ctx.getPoeVersion())
-      const icons = currentIcons()
-      const a = await analyze(img, located, icons.groups, book, read)
+      const a = await analyze(img, located, icons, book, read)
       const tEnd = performance.now()
       if (id !== run) return
       const summary = summarize(a.items)
@@ -217,7 +219,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
       a.log.unshift(
         `league ${ctx.getLeague()}, ${book.size} prices` +
           (snap.updatedAt ? ` from ${new Date(snap.updatedAt).toLocaleTimeString()}` : ' (not fetched yet)') +
-          `, 1 div = ${book.rates.divine?.toFixed(1) ?? '?'} ${book.base}; icons from ${icons.file.builtAt}`,
+          `, 1 div = ${book.rates.divine?.toFixed(1) ?? '?'} ${book.base}; icons from ${(iconFile as IconFile).builtAt}`,
       )
       a.log.push(`time: capture ${ms(t0, tCap)}, OCR start ${ms(tCap, tOcr)}, analysis ${ms(tOcr, tEnd)} (${WORKERS} workers, ${captured})`)
       void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log: a.log })

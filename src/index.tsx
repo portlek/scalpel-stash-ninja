@@ -1,6 +1,5 @@
 import type { ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import { createRoot } from 'react-dom/client'
-import { refreshIcons } from './icons'
 import { mountOverlay } from './overlay'
 import { Panel } from './Panel'
 
@@ -12,9 +11,6 @@ export const ICON =
   '<path d="M19 16h10v12H19z" fill="currentColor" stroke-width="3"/></svg>'
 
 export default function activate(ctx: ScalpelPluginContext): void {
-  // A newer icons.json, if the repository has one, before the first run.
-  void refreshIcons(ctx)
-
   ctx.registerTab({
     label: 'Stash Ninja',
     icon: ICON,

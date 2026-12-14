@@ -15,11 +15,8 @@ export interface IconGroup {
 }
 
 export interface IconFile {
-  /** Format version: a plugin only uses a downloaded icons.json of its own
-   *  version (bumped when signatures are computed differently). */
-  version: number
   leagues: string[]
-  /** ISO time of the build; a later one replaces the icons in use. */
+  /** ISO time of the build. */
   builtAt: string
   size: number
   groups: { names: string[]; w: number; h: number; sig: string }[]
