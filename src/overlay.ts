@@ -5,16 +5,13 @@ import { createWorker } from 'tesseract.js'
 import { analyze, locate, summarize } from './analyze'
 import { panelRect, stashRight } from './detect'
 import type { DigitReader } from './count'
-import iconFile from './data/icons.json'
-import { type IconFile, loadIcons } from './identify'
+import { currentIcons, refreshIcons } from './icons'
 import { DIGIT_PARAMS, readerPool, tesseractReader } from './ocr'
 import { priceBook } from './prices'
 import { canvasMeasure, HOVER, renderPending, renderPrices } from './render'
 import { loadConfig, STORAGE_LAST_FRAME, STORAGE_LAST_LOG } from './settings'
 import type { Rgba } from './signature'
 import { grabGameFrame } from './stream'
-
-const icons = loadIcons(iconFile as IconFile)
 
 /** The capture fallback reads this much of the window width (in game
  *  heights): the stash panel, on the left. */
@@ -48,8 +45,13 @@ function getReader(): Promise<DigitReader> {
   return readerPromise
 }
 
-/** Developer mode only: keep the stash area of the last capture (a PNG data
- *  URL in the plugin's storage), to rerun a failed reading offline. */
+/** Plugin storage holds at most 5 MB in all (icons.json takes ~0.7 MB). */
+const FRAME_MAX_CHARS = 3_500_000
+
+/** Developer mode only: keep the stash area of the last capture (an image
+ *  data URL in the plugin's storage), to rerun a failed reading offline.
+ *  Lossless WebP where the browser makes it smaller than PNG; a frame too
+ *  large to store is recorded as skipped. */
 async function saveFrame(ctx: ScalpelPluginContext, img: Rgba): Promise<void> {
   const api = (window as unknown as { api?: { getSettings?(): Promise<{ developerMode?: boolean }> } }).api
   const dev = await api?.getSettings?.().then((s) => s.developerMode === true, () => false)
@@ -63,10 +65,18 @@ async function saveFrame(ctx: ScalpelPluginContext, img: Rgba): Promise<void> {
   image.data.set(img.data)
   g.putImageData(image, 0, 0)
   const crop = document.createElement('canvas')
-  crop.width = r.x + r.w
+  crop.width = stashRight(img.width, img.height)
   crop.height = r.y + r.h
   crop.getContext('2d')!.drawImage(canvas, 0, 0)
-  await ctx.storage.set(STORAGE_LAST_FRAME, { at: Date.now(), width: img.width, height: img.height, png: crop.toDataURL('image/png') })
+  // Chromium encodes WebP losslessly at quality 1.
+  const urls = [crop.toDataURL('image/webp', 1), crop.toDataURL('image/png')].filter((u) => u.startsWith('data:image/'))
+  const url = urls.sort((a, b) => a.length - b.length)[0]
+  const meta = { at: Date.now(), width: img.width, height: img.height }
+  if (!url || url.length > FRAME_MAX_CHARS) {
+    await ctx.storage.set(STORAGE_LAST_FRAME, { ...meta, skipped: `${url?.length ?? 0} chars` })
+    return
+  }
+  await ctx.storage.set(STORAGE_LAST_FRAME, { ...meta, image: url })
 }
 
 /** Where the frame sits over the game: frame size, frame px per CSS px, and
@@ -176,16 +186,17 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     if (!located.boxes.length) {
       message('Stash Ninja: no items found. Open a stash tab, then press the hotkey.')
       void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log: [`no items found (${captured})`] })
-      void saveFrame(ctx, img).catch(() => undefined)
+      void saveFrame(ctx, img).catch((e) => ctx.log('stash ninja: frame not saved', e))
       return
     }
     show(renderPending(located.boxes, frame.width, frame.height, readerPromise ? 'pricing…' : 'loading OCR…'), frame)
 
     try {
-      const [read, cfg, snap] = await Promise.all([getReader(), loadConfig(ctx), getSnapshot(ctx)])
+      const [read, cfg, snap] = await Promise.all([getReader(), loadConfig(ctx), getSnapshot(ctx), refreshIcons(ctx)])
       const tOcr = performance.now()
       const book = priceBook(snap.prices, ctx.getPoeVersion())
-      const a = await analyze(img, located, icons, book, read)
+      const icons = currentIcons()
+      const a = await analyze(img, located, icons.groups, book, read)
       const tEnd = performance.now()
       if (id !== run) return
       const summary = summarize(a.items)
@@ -206,11 +217,11 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
       a.log.unshift(
         `league ${ctx.getLeague()}, ${book.size} prices` +
           (snap.updatedAt ? ` from ${new Date(snap.updatedAt).toLocaleTimeString()}` : ' (not fetched yet)') +
-          `, 1 div = ${book.rates.divine?.toFixed(1) ?? '?'} ${book.base}; icons from ${(iconFile as IconFile).builtAt}`,
+          `, 1 div = ${book.rates.divine?.toFixed(1) ?? '?'} ${book.base}; icons from ${icons.file.builtAt}`,
       )
       a.log.push(`time: capture ${ms(t0, tCap)}, OCR start ${ms(tCap, tOcr)}, analysis ${ms(tOcr, tEnd)} (${WORKERS} workers, ${captured})`)
       void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log: a.log })
-      void saveFrame(ctx, img).catch(() => undefined)
+      void saveFrame(ctx, img).catch((e) => ctx.log('stash ninja: frame not saved', e))
     } catch (e) {
       ctx.log('stash ninja: pricing failed', e)
       if (id === run) message('Stash Ninja: pricing failed (see the log in the Stash Ninja tab)')

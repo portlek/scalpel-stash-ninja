@@ -1,6 +1,6 @@
 import { HotkeyField, type ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import { useEffect, useState } from 'react'
-import iconFile from './data/icons.json'
+import { currentIcons } from './icons'
 import { CURRENCIES, CURRENCY_LABEL, type Currency } from './prices'
 import {
   type Config,
@@ -202,7 +202,7 @@ function AboutBox() {
         Items poe.ninja tracks on PoE2's currency exchange (currency, essences, runes, soul cores, omens, catalysts, fragments and the
         rest), in any tab type: normal, quad and special tabs. Items are recognised by their icon, stack sizes are read from the cell.
         Labels in blue (≥) are lower bounds: Greater and Perfect orbs share their base orb's icon, so they are valued as the cheapest of
-        them. Icon data: {(iconFile as { builtAt: string }).builtAt}, {(iconFile as { groups: unknown[] }).groups.length} icons.
+        them. Icon data: {currentIcons().file.builtAt}, {currentIcons().groups.length} icons.
       </div>
     </div>
   )

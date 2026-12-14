@@ -5,11 +5,12 @@ import { fileURLToPath } from 'node:url'
 
 const PLUGIN_ID = 'scalpel-stash-ninja'
 const distDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'dist')
-const pluginsRoot = join(
-  process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'),
-  'Scalpel',
-  'plugins',
-)
+// Scalpel's user data: %APPDATA%\Scalpel on Windows, ~/.config/scalpel on Linux.
+const userData =
+  process.platform === 'win32'
+    ? join(process.env.APPDATA || join(homedir(), 'AppData', 'Roaming'), 'Scalpel')
+    : join(process.env.XDG_CONFIG_HOME || join(homedir(), '.config'), 'scalpel')
+const pluginsRoot = join(userData, 'plugins')
 const destDir = join(pluginsRoot, PLUGIN_ID)
 
 function addId(listPath, id) {

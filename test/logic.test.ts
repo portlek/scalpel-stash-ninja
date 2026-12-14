@@ -5,6 +5,7 @@ import { parseCount } from '../src/count'
 import { isItemBg, panelRect } from '../src/detect'
 import iconFile from '../src/data/icons.json'
 import { accepted, type IconFile } from '../src/identify'
+import { usable } from '../src/icons'
 import { convert, formatAmount, priceBook } from '../src/prices'
 import { cleanConfig, DEFAULT_CONFIG } from '../src/settings'
 import { distance, fromBase64, SIG, signature, toBase64 } from '../src/signature'
@@ -71,6 +72,16 @@ describe('icons', () => {
     expect(file.size).toBe(SIG)
     expect(file.groups.length).toBeGreaterThan(400)
     for (const g of file.groups) expect(fromBase64(g.sig).length).toBe(SIG * SIG * 3)
+  })
+
+  it('takes a downloaded icons.json only in its own format', () => {
+    expect(usable(file)).toBe(true)
+    expect(usable({ ...file, version: file.version + 1 })).toBe(false)
+    expect(usable({ ...file, size: SIG * 2 })).toBe(false)
+    expect(usable({ ...file, groups: [] })).toBe(false)
+    expect(usable({ ...file, groups: [{ names: ['x'], w: 0, h: 1, sig: '' }] })).toBe(false)
+    expect(usable(null)).toBe(false)
+    expect(usable('<html>')).toBe(false)
   })
 
   it('round-trips signatures and scores identical ones 0', () => {
