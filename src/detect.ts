@@ -78,8 +78,8 @@ export function navyCandidates(img: Rgba, area: Box): Navy[] {
   // Counts by (max(r, g), b) of dark pixels with blue above a grey red-green,
   // where the picture is flat: the navy is one flat colour, rune icons and
   // greyed-out slots are textured.
-  const RG = 64
-  const B = 128
+  const RG = 112
+  const B = 160
   const D = 2
   const hist = new Uint32Array(RG * B)
   const flat = (o: number, p: number) =>

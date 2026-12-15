@@ -12,6 +12,9 @@ export interface IconGroup {
   w: number
   h: number
   sig: Uint8Array
+  /** Clipped as a frame that clips its top values shows it (see
+   *  calibrate.ts iconsAsSeen): matched with CLIPPED. */
+  clipped?: boolean
 }
 
 export interface IconFile {
@@ -39,6 +42,13 @@ export const LOOKALIKE = { ratio: 1.15, share: 0.25 }
  *  both the runner-up and, on the pixels they differ in, the nearest
  *  lookalike clearly farther. */
 export const FAR = { distance: 30, ratio: 1.3, apart: 2 }
+/** A match in a frame that clips its top values (HDR through an 8-bit
+ *  capture): what was brighter than the clip is lost, and cells sit about
+ *  twice as far from their icons as usual, the right icon still clearly
+ *  nearest. No farther than this, with both the runner-up and the nearest
+ *  lookalike clearly farther. An item no icon is for has a runner-up about
+ *  as near as its nearest. */
+export const CLIPPED = { distance: 40, ratio: 1.5, apart: 1.5 }
 /** Icons refined with small shifts after the first pass. */
 const SHORTLIST = 6
 /** Shifts tried, in frame px, to line the cell up with the icon. */
@@ -60,8 +70,9 @@ export interface Identified {
 
 /** `apart`: how many times closer the cell is to the best icon than to its
  *  nearest lookalike, on the pixels where the two differ. */
-export function accepted(best: number, second: number, apart = 0): boolean {
+export function accepted(best: number, second: number, apart = 0, clipped = false): boolean {
   const ratio = best > 0 ? second / best : Infinity
+  if (clipped && best <= CLIPPED.distance && ratio >= CLIPPED.ratio && apart >= CLIPPED.apart) return true
   return (
     (best <= CLOSE.distance && ratio >= CLOSE.ratio) ||
     (best <= CLEAR.distance && (ratio >= CLEAR.ratio || apart >= LOOKALIKE.ratio)) ||
@@ -123,5 +134,5 @@ export function identify(img: Rgba, box: Box, cell: number, icons: IconGroup[]):
     apart = Math.min(apart, near > 0 ? distance(best.at.sig, other.g.sig, mask) / near : Infinity)
   }
   const at = { x: ix + best.at.dx, y: iy + best.at.dy, w: iw, h: ih }
-  return { group: accepted(best.d, second, apart) ? best.g : null, best: best.d, second, apart, nearest: best.g, at }
+  return { group: accepted(best.d, second, apart, best.g.clipped) ? best.g : null, best: best.d, second, apart, nearest: best.g, at }
 }

@@ -171,8 +171,29 @@ describe('colour calibration', () => {
       const ref = (i * 37) % 230
       pairs.push([forward(ref), ref])
     }
-    const lut = fitChannel(pairs)
-    for (const ref of [3, 28, 64, 128, 200]) expect(Math.abs(lut[forward(ref)] - ref)).toBeLessThanOrEqual(2)
+    const fit = fitChannel(pairs)
+    expect(fit.clipped).toBe(false)
+    for (const ref of [3, 28, 64, 128, 200]) expect(Math.abs(fit.back[forward(ref)] - ref)).toBeLessThanOrEqual(2)
+  })
+
+  it('fits the curve back from a channel brightened until it clips', () => {
+    // HDR through an 8-bit capture: the game's white is brighter than the
+    // capture's (here 3x in linear light), and everything above clips at 255.
+    const lin = (v: number) => ((v / 255 + 0.055) / 1.055) ** 2.4
+    const srgb = (l: number) => 255 * (1.055 * Math.min(1, l) ** (1 / 2.4) - 0.055)
+    const forward = (v: number) => Math.round(srgb(3 * lin(v)))
+    const pairs: [number, number][] = []
+    for (let i = 0; i < 4000; i++) {
+      const ref = (i * 37) % 256
+      pairs.push([forward(ref), ref])
+    }
+    // The stack sizes' white, clipped as well.
+    const fit = fitChannel(pairs, [{ ref: 254, frame: forward(254) }])
+    expect(fit.clipped).toBe(true)
+    for (const ref of [28, 64, 100, 128]) expect(Math.abs(fit.back[forward(ref)] - ref), `ref ${ref}`).toBeLessThanOrEqual(4)
+    // Taken to the frame, values above the clip all show as 255.
+    expect(fit.forward[200]).toBe(255)
+    expect(Math.abs(fit.forward[64] - forward(64))).toBeLessThanOrEqual(3)
   })
 
   it('compares icons regardless of a per-channel scale and offset', () => {

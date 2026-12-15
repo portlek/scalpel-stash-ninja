@@ -13,7 +13,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { analyze, type Analysis, locate, summarize } from '../src/analyze'
 import { applyCurve, calibrate } from '../src/calibrate'
 import type { DigitReader } from '../src/count'
-import { stashRight } from '../src/detect'
+import { type Box, stashRight } from '../src/detect'
 import iconFile from '../src/data/icons.json'
 import { type IconFile, loadIcons } from '../src/identify'
 import { DIGIT_PARAMS, readerPool, tesseractReader } from '../src/ocr'
@@ -323,11 +323,39 @@ function shift(img: Rgba, black: number, white: number, gamma: number): Rgba {
   return applyCurve(img, [lut, lut, lut])
 }
 
+/** HDR seen through an 8-bit capture: the game's white `gain` times as bright
+ *  as the capture's (in linear light), everything above clipped. */
+function clip(img: Rgba, gain: number): Rgba {
+  const lin = (v: number) => (v <= 10 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)
+  const srgb = (l: number) => 255 * (l <= 0.0031308 ? 12.92 * l : 1.055 * Math.min(1, l) ** (1 / 2.4) - 0.055)
+  const lut = Uint8Array.from({ length: 256 }, (_, v) => Math.round(srgb(gain * lin(v))))
+  return applyCurve(img, [lut, lut, lut])
+}
+
+/** The items read in `a` at the slots of `want`, as "<count>x <names>". */
+function atSlots(a: Analysis, want: Analysis['items']): (string | undefined)[] {
+  // The same slot: boxes of gold-framed slots can differ in where their edges fall.
+  const centre = (b: Box) => [b.x + b.w / 2, b.y + b.h / 2]
+  return want.map((w) => {
+    const [wx, wy] = centre(w.box)
+    const got = a.items.find((i) => {
+      const [x, y] = centre(i.box)
+      return Math.abs(x - wx) <= a.cell / 3 && Math.abs(y - wy) <= a.cell / 3
+    })
+    return got && `${got.count}x ${got.names.join(' / ')}`
+  })
+}
+const described = (items: Analysis['items']) => items.map((w) => `${w.count}x ${w.names.join(' / ')}`)
+const nameOf = (s: string | undefined) => s?.replace(/^\d+x /, '')
+
 describe('colours shifted (HDR, brightness, limited RGB range)', () => {
-  const SHIFTS = [
-    [17, 224, 0.89],
-    [16, 235, 1],
-  ] as const
+  // A clipped frame loses the top of every icon and of the stack sizes: a
+  // thin digit against a bright icon can be lost with it (one rune).
+  const SHIFTS: [string, (img: Rgba) => Rgba, number][] = [
+    ['17/224/0.89', (img) => shift(img, 17, 224, 0.89), 0],
+    ['16/235/1', (img) => shift(img, 16, 235, 1), 0],
+    ['clipped x2', (img) => clip(img, 2), 1],
+  ]
   for (const name of ['regular-tab-live', 'essence-tab', 'runes-tab-live-3']) {
     it(`reads ${name} as with the default colours`, async () => {
       const img = await load(name)
@@ -337,21 +365,28 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
       expect(plain.img).toBe(img)
       const base = await analyze(img, { boxes: plain.cells.items, cell: plain.cells.cell }, icons, book, read)
       const want = base.items.filter((i) => i.status !== 'unknown')
-      for (const [black, white, gamma] of SHIFTS) {
-        const cal = calibrate(shift(img, black, white, gamma), icons)
+      for (const [label, shifted, countsOff] of SHIFTS) {
+        const cal = calibrate(shifted(img), icons)
         expect(cal.curve).not.toBeNull()
-        const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, icons, book, read)
-        for (const w of want) {
-          // The same slot: boxes of gold-framed slots can differ in where their edges fall.
-          const centre = (b: typeof w.box) => [b.x + b.w / 2, b.y + b.h / 2]
-          const [wx, wy] = centre(w.box)
-          const got = a.items.find((i) => {
-            const [x, y] = centre(i.box)
-            return Math.abs(x - wx) <= a.cell / 3 && Math.abs(y - wy) <= a.cell / 3
-          })
-          expect(got && `${got.count}x ${got.names.join(' / ')}`, `${black}/${white}/${gamma} at ${w.box.x},${w.box.y}`).toBe(`${w.count}x ${w.names.join(' / ')}`)
-        }
+        const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read)
+        const got = atSlots(a, want)
+        const wanted = described(want)
+        expect(got.map(nameOf), label).toEqual(wanted.map(nameOf))
+        expect(got.filter((g, i) => g !== wanted[i]).length, `${label}: ${got.filter((g, i) => g !== wanted[i]).join(', ')}`).toBeLessThanOrEqual(countsOff)
       }
     }, 240_000)
   }
+
+  it('reads a currency tab captured with HDR as issue #1 showed it', async () => {
+    // The navy (5, 6, 28) showed as about (24, 26, 74): the game's white six
+    // times the capture's, in linear light; most of every icon clipped.
+    const img = await load('currency-tab-live')
+    const base = await analyze(img, locate(img), icons, book, read)
+    const want = base.items.filter((i) => i.status !== 'unknown')
+    const cal = calibrate(clip(img, 6), icons)
+    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read)
+    // The items, by name. Not their stack sizes: at this much clipping the
+    // bright parts of some icons clip too and join the digits over them.
+    expect(atSlots(a, want).map(nameOf)).toEqual(described(want).map(nameOf))
+  }, 240_000)
 })

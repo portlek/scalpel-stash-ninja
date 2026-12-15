@@ -27,8 +27,10 @@ for (let j = 0; j < SIG; j++) for (let i = 0; i < SIG; i++) if (compared(i, j)) 
 /** A cell matches an icon when, after the best per-channel scale and offset,
  *  its signature is at most this far from the icon's (RMS per value). */
 const MATCH = 14
-/** Scales allowed per channel in a match. */
-const SCALE = { min: 0.65, max: 1.6 }
+/** Scales allowed per channel in a match. HDR through an 8-bit capture
+ *  stretches the dark values up to about 3 times (the navy (5, 6, 28) as
+ *  (24, 27, 75)). */
+const SCALE = { min: 0.65, max: 3 }
 /** Shifts tried, in frame px, to line a matched cell up with its icon. */
 const SHIFT = 3
 /** Cells needed to fit a curve. */
@@ -37,33 +39,44 @@ const MIN_CELLS = 3
 const MIN_PAIRS = 3
 
 /** RMS difference of signature `s` from icon `t` after the best per-channel
- *  scale and offset. */
+ *  scale and offset, on the pixels where `s` is not clipped (see CLIPPED);
+ *  Infinity when fewer than half of them are left in a channel. */
 export function shiftedDistance(s: Uint8Array, t: Uint8Array): number {
   let sum = 0
+  let n = 0
   for (let ch = 0; ch < 3; ch++) {
+    const ks = PIXELS.filter((k) => s[k * 3 + ch] < CLIPPED)
+    if (ks.length < PIXELS.length / 2) return Infinity
     let mt = 0
     let ms = 0
-    for (const k of PIXELS) {
+    for (const k of ks) {
       mt += t[k * 3 + ch]
       ms += s[k * 3 + ch]
     }
-    mt /= PIXELS.length
-    ms /= PIXELS.length
+    mt /= ks.length
+    ms /= ks.length
     let st = 0
     let tt = 0
-    for (const k of PIXELS) {
+    for (const k of ks) {
       const d = t[k * 3 + ch] - mt
       st += d * (s[k * 3 + ch] - ms)
       tt += d * d
     }
     const a = tt > 1 ? Math.min(SCALE.max, Math.max(SCALE.min, st / tt)) : 1
-    for (const k of PIXELS) {
+    for (const k of ks) {
       const e = s[k * 3 + ch] - ms - a * (t[k * 3 + ch] - mt)
       sum += e * e
     }
+    n += ks.length
   }
-  return Math.sqrt(sum / (3 * PIXELS.length))
+  return Math.sqrt(sum / n)
 }
+
+/** Frame values from this up may be clipped. HDR shown through an 8-bit
+ *  capture can clip everything brighter than its white (an in-game paper
+ *  white above the desktop's): such values are left out of the fit, which
+ *  then puts white above 255 and maps 255 to where clipping starts. */
+const CLIPPED = 250
 
 /** Exponents tried for a channel's curve. */
 const GAMMA = { min: 0.5, max: 2, step: 0.01 }
@@ -86,17 +99,29 @@ export interface Anchor {
  * its pair count (the navy alone would outweigh everything else); `anchors`
  * weigh as much as all of those together.
  */
-export function fitChannel(pairs: [number, number][], anchors: Anchor[] = []): Uint8Array {
+export interface ChannelFit {
+  /** Frame value to reference value. */
+  back: Uint8Array
+  /** Reference value to frame value, clipped as the frame is. */
+  forward: Uint8Array
+  /** Whether the frame's white is above 255, so its top values are clipped. */
+  clipped: boolean
+}
+
+export function fitChannel(pairs: [number, number][], anchors: Anchor[] = []): ChannelFit {
   const bins: number[][] = Array.from({ length: 256 }, () => [])
   for (const [v, r] of pairs) bins[r].push(v)
   const pts: { x: number; y: number; w: number }[] = []
   for (let r = 0; r < 256; r++) {
     if (bins[r].length < MIN_PAIRS) continue
     const sorted = bins[r].sort((a, b) => a - b)
-    pts.push({ x: r / 255, y: sorted[sorted.length >> 1], w: Math.sqrt(sorted.length) })
+    const y = sorted[sorted.length >> 1]
+    // Clipped: the value only says the true one is at least this.
+    if (y >= CLIPPED) continue
+    pts.push({ x: r / 255, y, w: Math.sqrt(sorted.length) })
   }
   const total = pts.reduce((sum, p) => sum + p.w, 0)
-  for (const a of anchors) pts.push({ x: a.ref / 255, y: a.frame, w: total || 1 })
+  for (const a of anchors) if (a.frame < CLIPPED) pts.push({ x: a.ref / 255, y: a.frame, w: total || 1 })
   let best = { err: Infinity, c: 0, k: 255, g: 1 }
   for (let g = GAMMA.min; g <= GAMMA.max + 1e-9; g += GAMMA.step) {
     // Weighted least squares for y = c + k * x^g.
@@ -123,15 +148,33 @@ export function fitChannel(pairs: [number, number][], anchors: Anchor[] = []): U
     if (err < best.err) best = { err, c, k, g }
   }
   const out = new Uint8Array(256)
+  const forward = new Uint8Array(256)
   for (let v = 0; v < 256; v++) {
     const t = Math.max(0, Math.min(1, (v - best.c) / best.k))
     out[v] = Math.round(255 * t ** (1 / best.g))
+    forward[v] = Math.max(0, Math.min(255, Math.round(best.c + best.k * (v / 255) ** best.g)))
   }
-  return out
+  const clipped = best.c + best.k > 255 + CLIP_MARGIN
+  // With the white above 255, the top values are clipped: what shows as 255
+  // was that bright or brighter, anywhere up to 255. Ramp the top to the
+  // middle of that: the white of the stack sizes, which count.ts looks for,
+  // must not end up at the bottom of it. Icons are clipped and mapped the
+  // same way (iconsAsSeen), but their signatures average the icon before
+  // clipping it: a top far above the values below it would split them.
+  const top = out[CLIPPED - 1]
+  const mid = (top + 255) / 2
+  for (let v = CLIPPED; v < 256; v++) out[v] = Math.max(out[v], Math.round(top + ((mid - top) * (v - CLIPPED + 1)) / (256 - CLIPPED)))
+  return { back: out, forward, clipped }
 }
+
+/** A fitted white this far above 255 counts as clipped. */
+const CLIP_MARGIN = 8
 
 export interface Fit {
   curve: Curve
+  /** Reference to frame values, clipped as the frame is; null for a channel
+   *  that is not clipped. */
+  forward: [Uint8Array | null, Uint8Array | null, Uint8Array | null]
   /** Cells that matched an icon (and gave the pairs). */
   matched: number
 }
@@ -186,7 +229,34 @@ export function fitCurve(img: Rgba, cells: Cells, icons: IconGroup[]): Fit {
     if (navy) anchors[ch].push({ ref: GAME_NAVY[ch], frame: navy[ch] })
     if (white) anchors[ch].push({ ref: GAME_WHITE, frame: white[ch] })
   }
-  return { curve: [0, 1, 2].map((ch) => fitChannel(pairs[ch], anchors[ch])) as Curve, matched }
+  const fits = [0, 1, 2].map((ch) => fitChannel(pairs[ch], anchors[ch]))
+  return {
+    curve: fits.map((f) => f.back) as Curve,
+    forward: fits.map((f) => (f.clipped ? f.forward : null)) as Fit['forward'],
+    matched,
+  }
+}
+
+/**
+ * The icons as they show in a frame mapped back through `fit`'s curve. Where
+ * the frame clips, what was brighter than the clip shows as the clip, in the
+ * cells and so in the icons: each icon value is taken to the frame and back.
+ * Icons of an unclipped frame are returned as they are.
+ */
+export function iconsAsSeen(icons: IconGroup[], fit: Pick<Fit, 'curve' | 'forward'>): IconGroup[] {
+  if (!fit.forward.some(Boolean)) return icons
+  const luts = [0, 1, 2].map((ch) => {
+    const fwd = fit.forward[ch]
+    return fwd ? Uint8Array.from({ length: 256 }, (_, v) => fit.curve[ch][fwd[v]]) : null
+  })
+  return icons.map((g) => {
+    const sig = new Uint8Array(g.sig.length)
+    for (let o = 0; o < sig.length; o++) {
+      const lut = luts[o % 3]
+      sig[o] = lut ? lut[g.sig[o]] : g.sig[o]
+    }
+    return { ...g, sig, clipped: true }
+  })
 }
 
 /** The item background's mean colour with default display settings. */
@@ -264,6 +334,9 @@ export interface Calibration {
   /** The item cells to read in `img`. */
   cells: Cells
   curve: Curve | null
+  /** The icons to compare `img`'s cells with: clipped as the frame is (see
+   *  iconsAsSeen), or the icons as they are. */
+  icons: IconGroup[]
   /** What was found, for the debug log (empty when the frame was trusted). */
   note: string
 }
@@ -285,33 +358,61 @@ export function calibrate(img: Rgba, icons: IconGroup[], area: Box = panelRect(i
   const plain = findItems(img, area)
   const centre = navyCentre(img, plain.items)
   if (centre && Math.abs(centre.rg - NAVY_AT.rg) <= TRUE_NAVY && Math.abs(centre.b - NAVY_AT.b) <= TRUE_NAVY) {
-    return { img, cells: plain, curve: null, note: '' }
+    return { img, cells: plain, curve: null, icons, note: '' }
   }
   const before = plain.items.length ? recognised(img, plain, icons) : 0
-  const kept = (note: string): Calibration => ({ img, cells: plain, curve: null, note: `${note}; recognised ${before}/${plain.items.length} as is` })
+  const kept = (note: string): Calibration => ({ img, cells: plain, curve: null, icons, note: `${note}; recognised ${before}/${plain.items.length} as is` })
 
   // The cells on the default background, then those of the navy-like shades
   // the panel shows, most common first. Each gives a curve when enough of its
   // cells hold icons; the mapped frame recognised best is kept, and one that
   // recognises most of its cells ends the search.
-  let best: { img: Rgba; cells: Cells; curve: Curve; n: number; note: string } | null = null
+  let best: { img: Rgba; cells: Cells; curve: Curve; icons: IconGroup[]; n: number; note: string } | null = null
+  // What each item background tried gave, for the log when nothing fits.
+  const tried: string[] = []
   for (const navy of [...(plain.items.length ? [NAVY] : []), ...navyCandidates(img, area)]) {
     const cells = navy === NAVY ? plain : findItems(img, area, navy)
-    const { curve, matched } = fitCurve(img, cells, icons)
+    const fit = fitCurve(img, cells, icons)
+    const { curve, matched } = fit
+    tried.push(`${navy === NAVY ? 'default' : `rg≤${navy.rg} b ${navy.b0}-${navy.b1}`}: ${matched}/${cells.items.length} cells matched`)
     if (matched < MIN_CELLS) continue
     const fixed = applyCurve(img, curve)
+    const seen = iconsAsSeen(icons, fit)
     // The cells found again in the mapped frame, or the cells the fit was
     // made on, whichever are recognised better.
-    const options = [findItems(fixed, area), cells].map((c) => ({ cells: c, n: recognised(fixed, c, icons) }))
+    const options = [findItems(fixed, area), cells].map((c) => ({ cells: c, n: recognised(fixed, c, seen) }))
     const top = options[1].n > options[0].n ? options[1] : options[0]
-    if (best && top.n <= best.n) continue
+    // A curve that recognises nothing (a few cells fitted badly) is no answer.
+    if (!top.n || (best && top.n <= best.n)) continue
     const shown = [0, 32, 64, 128, 192, 255].map((v) => `${v}→${curve.map((c) => c[v]).join('/')}`).join(' ')
     const on = navy === NAVY ? '' : `, item background ${JSON.stringify(navy)}`
-    const note = `colour fit on ${matched} cells${on}: ${shown}; ${top.n}/${top.cells.items.length} recognised mapped`
-    best = { img: fixed, cells: top.cells, curve, n: top.n, note }
+    const clip = fit.forward.some(Boolean) ? `, clipped from ${fit.forward.map((f, ch) => (f ? curve[ch][255] : '-')).join('/')}` : ''
+    const note = `colour fit on ${matched} cells${on}: ${shown}${clip}; ${top.n}/${top.cells.items.length} recognised mapped (tried ${tried.join('; ')})`
+    best = { img: fixed, cells: top.cells, curve, icons: seen, n: top.n, note }
     if (top.n >= TRUSTED * top.cells.items.length) break
   }
-  if (!best) return kept('no colour fit')
+  if (!best) return kept(`no colour fit (${tried.length ? tried.join('; ') : 'no item background candidates'}; panel ${panelColours(img, area)})`)
   if (best.n <= before + Math.max(1, 0.1 * before)) return kept(best.note)
-  return { img: best.img, cells: best.cells, curve: best.curve, note: best.note }
+  return { img: best.img, cells: best.cells, curve: best.curve, icons: best.icons, note: best.note }
+}
+
+/** The panel's most common colours (rounded to 8), for the log: what the
+ *  item background looks like in a frame no range fits. */
+function panelColours(img: Rgba, area: Box): string {
+  const counts = new Map<number, number>()
+  const step = Math.max(1, Math.round(area.h / 400))
+  let n = 0
+  for (let y = area.y; y < area.y + area.h; y += step) {
+    for (let x = area.x; x < area.x + area.w; x += step) {
+      const o = (y * img.width + x) * 4
+      const k = ((img.data[o] >> 3) << 10) | ((img.data[o + 1] >> 3) << 5) | (img.data[o + 2] >> 3)
+      counts.set(k, (counts.get(k) ?? 0) + 1)
+      n++
+    }
+  }
+  return [...counts]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 6)
+    .map(([k, c]) => `(${[(k >> 10) & 31, (k >> 5) & 31, k & 31].map((v) => v * 8 + 4).join(',')}) ${Math.round((100 * c) / n)}%`)
+    .join(', ')
 }

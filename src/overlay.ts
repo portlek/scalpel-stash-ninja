@@ -203,7 +203,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
       const [read, cfg, snap] = await Promise.all([getReader(), loadConfig(ctx), getSnapshot(ctx)])
       const tOcr = performance.now()
       const book = priceBook(snap.prices, ctx.getPoeVersion())
-      const a = await analyze(cal.img, located, icons, book, read)
+      const a = await analyze(cal.img, located, cal.icons, book, read)
       if (cal.note) a.log.unshift(cal.note)
       const tEnd = performance.now()
       if (id !== run) return
