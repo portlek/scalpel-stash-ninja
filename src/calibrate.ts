@@ -13,6 +13,7 @@
  */
 
 import { type Box, type Cells, findItems, isItemBg, NAVY, NAVY_AT, type Navy, navyCandidates, navyCentre, panelRect } from './detect'
+import { gainCandidates, iconsThroughGain, undoGain } from './hdr'
 import { type IconGroup, identify } from './identify'
 import { compared, type Rgba, SIG, signature } from './signature'
 
@@ -328,9 +329,30 @@ const TRUE_NAVY = 5
 /** A mapped frame that recognises this share of its cells ends the search. */
 const TRUSTED = 0.8
 
+/** `img` read as an HDR frame (see hdr.ts), by the gain that recognises most
+ *  of its cells; null when none recognises any. */
+function calibrateHdr(img: Rgba, icons: IconGroup[], area: Box): (Calibration & { n: number }) | null {
+  let best: (Calibration & { n: number }) | null = null
+  for (const gain of gainCandidates(img, area)) {
+    const back = undoGain(gain)
+    const mapped = applyCurve(img, [back, back, back])
+    const cells = findItems(mapped, area)
+    const seen = iconsThroughGain(icons, gain)
+    const n = recognised(img, cells, seen)
+    if (!n || (best && n <= best.n)) continue
+    const note = `HDR, ${gain.toFixed(2)} times as bright: ${n}/${cells.items.length} recognised`
+    best = { img: mapped, picture: img, cells, curve: [back, back, back], icons: seen, note, white: back[255], n }
+    if (n >= TRUSTED * cells.items.length) break
+  }
+  return best
+}
+
 export interface Calibration {
   /** The frame to read: the frame itself, or mapped through `curve`. */
   img: Rgba
+  /** The frame to compare with `icons`: `img`, or in HDR the frame as
+   *  captured (see hdr.ts). */
+  picture: Rgba
   /** The item cells to read in `img`. */
   cells: Cells
   curve: Curve | null
@@ -362,10 +384,12 @@ export function calibrate(img: Rgba, icons: IconGroup[], area: Box = panelRect(i
   const plain = findItems(img, area)
   const centre = navyCentre(img, plain.items)
   if (centre && Math.abs(centre.rg - NAVY_AT.rg) <= TRUE_NAVY && Math.abs(centre.b - NAVY_AT.b) <= TRUE_NAVY) {
-    return { img, cells: plain, curve: null, icons, note: '', white: 255 }
+    return { img, picture: img, cells: plain, curve: null, icons, note: '', white: 255 }
   }
+  const hdr = calibrateHdr(img, icons, area)
+  if (hdr && hdr.n >= TRUSTED * hdr.cells.items.length) return hdr
   const before = plain.items.length ? recognised(img, plain, icons) : 0
-  const kept = (note: string): Calibration => ({ img, cells: plain, curve: null, icons, note: `${note}; recognised ${before}/${plain.items.length} as is`, white: 255 })
+  const kept = (note: string): Calibration => ({ img, picture: img, cells: plain, curve: null, icons, note: `${note}; recognised ${before}/${plain.items.length} as is`, white: 255 })
 
   // The cells on the default background, then those of the navy-like shades
   // the panel shows, most common first. Each gives a curve when enough of its
@@ -395,9 +419,10 @@ export function calibrate(img: Rgba, icons: IconGroup[], area: Box = panelRect(i
     best = { img: fixed, cells: top.cells, curve, icons: seen, n: top.n, note }
     if (top.n >= TRUSTED * top.cells.items.length) break
   }
+  if (hdr && hdr.n > Math.max(before, best?.n ?? 0)) return hdr
   if (!best) return kept(`no colour fit (${tried.length ? tried.join('; ') : 'no item background candidates'}; panel ${panelColours(img, area)})`)
   if (best.n <= before + Math.max(1, 0.1 * before)) return kept(best.note)
-  return { img: best.img, cells: best.cells, curve: best.curve, icons: best.icons, note: best.note, white: Math.min(255, ...best.curve.map((c) => c[255])) }
+  return { img: best.img, picture: best.img, cells: best.cells, curve: best.curve, icons: best.icons, note: best.note, white: Math.min(255, ...best.curve.map((c) => c[255])) }
 }
 
 /** The panel's most common colours (rounded to 8), for the log: what the

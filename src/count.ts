@@ -219,8 +219,7 @@ export function parseDigit(text: string): number | null {
  *  brightest value `img` can hold: below 255 in an HDR frame mapped back from
  *  its clipping (see Calibration.white), where the white digits come out as
  *  dim as that and their anti-aliased edges dimmer still. */
-export async function readCount(img: Rgba, box: Box, read: DigitReader, white = 255): Promise<number> {
-  const found = digitShapes(img, box, white)
+export async function readCount(img: Rgba, box: Box, read: DigitReader, white = 255, found: Glyphs = digitShapes(img, box, white)): Promise<number> {
   if (!found.glyphs.length) return 1
   let fallback: number | null = null
   for (const margin of MARGINS) {
@@ -254,12 +253,18 @@ export async function readCount(img: Rgba, box: Box, read: DigitReader, white = 
 /** A digit told apart by templates is trusted from this score, this far
  *  ahead of the runner-up. */
 export const SURE = { score: 0.7, margin: 0.04 }
+/** A shape after the first digit that matches no template better than this is
+ *  a piece of the icon (the rim of a rune, as white and outlined as a digit in
+ *  HDR) and ends the number. On the captures and screenshots in testdata/,
+ *  such pieces score up to 0.58 and later digits from 0.62. */
+const NOT_A_DIGIT = 0.6
 
 /** Stack size of the item in `box`, its digit shapes told apart by digit
- *  templates instead of an OCR engine: 1 when the cell shows no number. */
-export function readCountByTemplates(img: Rgba, box: Box, reader: TemplateReader, white = 255): { count: number; sure: boolean } {
+ *  templates instead of an OCR engine: 1 when the cell shows no number.
+ *  `found` are the shapes taken for digits, to read again where not `sure`. */
+export function readCountByTemplates(img: Rgba, box: Box, reader: TemplateReader, white = 255): { count: number; sure: boolean; found: Glyphs } {
   const found = digitShapes(img, box, white)
-  if (!found.glyphs.length) return { count: 1, sure: true }
+  if (!found.glyphs.length) return { count: 1, sure: true, found }
   // A shape joined to the icon can reach under a neighbouring digit, which
   // is a shape of its own: each shape spans only what no narrower shape over
   // it does, and the digits are read in that order.
@@ -275,11 +280,15 @@ export function readCountByTemplates(img: Rgba, box: Box, reader: TemplateReader
   })
   let text = ''
   let sure = true
+  const digits: Glyph[] = []
   for (const { g, x0, x1 } of spans.filter((s) => s.x1 - s.x0 >= 2).sort((a, b) => a.x0 - b.x0)) {
     const c = reader.classify(img, { x: box.x + x0, y: box.y + g.y0, w: x1 - x0 + 1, h: g.y1 - g.y0 + 1 }, white)
+    if (text && c.score < NOT_A_DIGIT) break
+    digits.push(g)
     text += c.digit
     if (c.score < SURE.score || c.score - c.second < SURE.margin) sure = false
   }
   const count = Number(text)
-  return count ? { count, sure } : { count: 1, sure: false }
+  const kept = { glyphs: digits, cw: found.cw }
+  return count ? { count, sure, found: kept } : { count: 1, sure: false, found: kept }
 }

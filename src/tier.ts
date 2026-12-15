@@ -21,8 +21,10 @@ interface Bar {
   y1: number
 }
 
-/** Bars of the tier mark in the icon area `at`: 2 (Greater), 3 (Perfect) or 0. */
-export function tierMarks(img: Rgba, at: Box): number {
+/** Bars of the tier mark in the icon area `at`: 2 (Greater), 3 (Perfect) or 0.
+ *  `white` is the brightest value `img` holds (Calibration.white). */
+export function tierMarks(img: Rgba, at: Box, white = 255): number {
+  const ink = (INK * white) / 255
   const s = at.w
   const ox = Math.round(at.x + AREA.x0 * s)
   const oy = Math.round(at.y + AREA.y0 * s)
@@ -37,7 +39,7 @@ export function tierMarks(img: Rgba, at: Box): number {
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const p = px(ox + x, oy + y)
-      if (p && Math.min(p[0], p[1], p[2]) >= INK) mask[y * W + x] = 1
+      if (p && Math.min(p[0], p[1], p[2]) >= ink) mask[y * W + x] = 1
     }
   }
 

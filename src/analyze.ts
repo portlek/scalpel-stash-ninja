@@ -64,19 +64,21 @@ export async function analyze(
   /** Digit templates for `img`'s height: stack sizes are read with them,
    *  and with `read` only where they are unsure. Without them, with `read`. */
   templates?: TemplateReader,
+  /** The frame to compare with `icons` (Calibration.picture). */
+  picture: Rgba = img,
 ): Promise<Analysis> {
   const { boxes, cell } = located
   const log: string[] = [`${boxes.length} items, cell ${cell} px`]
   const items = await Promise.all(
     boxes.map(async (box): Promise<StashItem> => {
-      const id = identify(img, box, cell, icons)
+      const id = identify(picture, box, cell, icons)
       const base = { box, best: id.best, second: id.second, apart: id.apart, nearest: id.nearest.names.join(' / ') }
       if (!id.group) return { ...base, status: 'unknown', names: [], count: 1, countBy: 'templates', each: null, total: null }
       const byTemplates = templates && readCountByTemplates(img, box, templates, white)
       const countBy = byTemplates?.sure ? 'templates' : 'ocr'
-      const count = byTemplates?.sure ? byTemplates.count : await readCount(img, box, read, white)
+      const count = byTemplates?.sure ? byTemplates.count : await readCount(img, box, read, white, byTemplates?.found)
       // Greater and Perfect currency share the base icon: the tier mark tells them apart.
-      const names = byTier(id.group.names, id.group.names.length > 1 ? tierMarks(img, id.at) : 0)
+      const names = byTier(id.group.names, id.group.names.length > 1 ? tierMarks(img, id.at, white) : 0)
       const values = names.map((n) => book.value(n)).filter((v): v is number => v !== null)
       if (!values.length) return { ...base, status: 'unpriced', names, count, countBy, each: null, total: null }
       const each = Math.min(...values)

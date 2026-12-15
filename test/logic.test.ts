@@ -5,11 +5,12 @@ import { fitChannel, shiftedDistance } from '../src/calibrate'
 import { parseCount, parseDigit } from '../src/count'
 import { isItemBg, panelRect } from '../src/detect'
 import iconFile from '../src/data/icons.json'
+import { gainCandidates, throughGain, undoGain } from '../src/hdr'
 import { accepted, type IconFile } from '../src/identify'
 import { convert, formatAmount, priceBook } from '../src/prices'
 import { cleanConfig, DEFAULT_CONFIG } from '../src/settings'
 import { byTier } from '../src/tier'
-import { distance, fromBase64, SIG, signature, toBase64 } from '../src/signature'
+import { between, coarse, distance, FINE, fromBase64, SIG, signature, toBase64 } from '../src/signature'
 
 const entries: PriceEntry[] = [
   { name: 'Divine Orb', category: 'currency', chaosValue: 500 },
@@ -92,9 +93,9 @@ describe('icons', () => {
   const file = iconFile as IconFile
 
   it('ships a signature for every exchange item', () => {
-    expect(file.size).toBe(SIG)
+    expect(file.size).toBe(FINE)
     expect(file.groups.length).toBeGreaterThan(400)
-    for (const g of file.groups) expect(fromBase64(g.sig).length).toBe(SIG * SIG * 3)
+    for (const g of file.groups) expect(fromBase64(g.sig).length).toBe(FINE * FINE * 3)
   })
 
   it('round-trips signatures and scores identical ones 0', () => {
@@ -198,9 +199,45 @@ describe('colour calibration', () => {
   })
 
   it('compares icons regardless of a per-channel scale and offset', () => {
-    const icon = fromBase64((iconFile as IconFile).groups[0].sig)
+    const icon = coarse(fromBase64((iconFile as IconFile).groups[0].sig))
     const lifted = icon.map((v) => Math.round(20 + 0.8 * v))
     expect(shiftedDistance(lifted, icon)).toBeLessThan(1)
     expect(distance(lifted, icon)).toBeGreaterThan(5)
+  })
+})
+
+describe('HDR gain', () => {
+  /** A panel of black and item background, as a frame with `lut` shows it. */
+  const panel = (lut: (v: number) => number) => {
+    const data = new Uint8ClampedArray(100 * 100 * 4)
+    for (let k = 0; k < 100 * 100; k++) data.set([...(k % 10 ? [k % 4, (k >> 2) % 4, 28] : [0, 0, 0]).map(lut), 255], k * 4)
+    return { width: 100, height: 100, data }
+  }
+  const area = { x: 0, y: 0, w: 100, h: 100 }
+
+  it('reads the gain off the item background', () => {
+    for (const gain of [2, 5.4, 8]) {
+      const lut = throughGain(gain)
+      const [first] = gainCandidates(panel((v) => lut[v]), area)
+      expect(Math.abs(first / gain - 1)).toBeLessThan(0.05)
+    }
+  })
+
+  it('leaves a raised black level to the general fit', () => {
+    expect(gainCandidates(panel((v) => 16 + v * 1.6), area)).toEqual([])
+  })
+
+  it('undoes a gain below the clip, and keeps clipped white above it', () => {
+    const there = throughGain(5.4)
+    const back = undoGain(5.4)
+    for (const v of [10, 40, 80, 110]) expect(Math.abs(back[there[v]] - v)).toBeLessThanOrEqual(2)
+    expect(there[200]).toBe(255)
+    expect(back[255]).toBeGreaterThan(back[249] + 40)
+  })
+
+  it('places a cell between two icons, whatever glow they share', () => {
+    const [a, b] = [0, 1].map((i) => coarse(fromBase64((iconFile as IconFile).groups[i].sig)).map((v) => v >> 1))
+    expect(between(a, a, b)).toBeCloseTo(0)
+    expect(between(b, a, b)).toBeCloseTo(1)
   })
 })

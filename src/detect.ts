@@ -334,8 +334,11 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
   // one cell, then snap each group onto the grid; a group off the grid (a tab
   // section with its own offset) is kept when it spans most of a cell.
   const minPiece = Math.max(40, size * size * 0.02)
+  // Smaller ones only complete a group: a wide icon in a gold-framed slot can
+  // leave one large piece on a side and slivers at the other corners.
+  const minSliver = Math.max(20, size * size * 0.01)
   const pieces = all
-    .filter((b) => b.n >= minPiece && b.w <= size + 3 && b.h <= size + 3 && !items.some((it) => contains(it, b)))
+    .filter((b) => b.n >= minSliver && b.w <= size + 3 && b.h <= size + 3 && !items.some((it) => contains(it, b)))
     .sort((a, b) => b.n - a.n)
   // A piece belongs to the grid row its centre lies in. A glowing icon (a
   // Greater rune) leaves navy only in the corners of its cell: the bottom
@@ -375,7 +378,7 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
         g.y = Math.min(g.y, p.y)
         g.w = x1 - g.x
         g.h = y1 - g.y
-      } else inRow.push({ x: p.x, y: p.y, w: p.w, h: p.h })
+      } else if (p.n >= minPiece) inRow.push({ x: p.x, y: p.y, w: p.w, h: p.h })
     }
     groups.push(...inRow)
   }

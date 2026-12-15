@@ -2,7 +2,8 @@
  *  bundled icon signatures (src/data/icons.json). */
 
 import type { Box } from './detect'
-import { differences, distance, fromBase64, type Rgba, signature } from './signature'
+import { slotTint, tinted } from './hdr'
+import { between, coarse, differences, distance, fromBase64, type Rgba, signature } from './signature'
 
 export interface IconGroup {
   /** Every item drawn with this icon (usually one; Greater and Perfect
@@ -12,9 +13,14 @@ export interface IconGroup {
   w: number
   h: number
   sig: Uint8Array
+  /** The icon at FINE x FINE, which `sig` is averaged from. */
+  fine: Uint8Array
   /** Clipped as a frame that clips its top values shows it (see
    *  calibrate.ts iconsAsSeen): matched with CLIPPED. */
   clipped?: boolean
+  /** Set when `sig` is the icon as an HDR frame of this gain shows it (see
+   *  hdr.ts iconsThroughGain): matched with HDR, against the frame as captured. */
+  gain?: number
 }
 
 export interface IconFile {
@@ -26,7 +32,10 @@ export interface IconFile {
 }
 
 export function loadIcons(file: IconFile): IconGroup[] {
-  return file.groups.map((g) => ({ names: g.names, w: g.w, h: g.h, sig: fromBase64(g.sig) }))
+  return file.groups.map((g) => {
+    const fine = fromBase64(g.sig)
+    return { names: g.names, w: g.w, h: g.h, sig: coarse(fine), fine }
+  })
 }
 
 /** A close match: at most this distance, beating the runner-up by this ratio. */
@@ -49,8 +58,20 @@ export const FAR = { distance: 30, ratio: 1.3, apart: 2 }
  *  lookalike clearly farther. An item no icon is for has a runner-up about
  *  as near as its nearest. */
 export const CLIPPED = { distance: 40, ratio: 1.5, apart: 1.5 }
+/** A match in an HDR frame, against the icons as it shows them. Rivals are
+ *  weighed by where the cell lies between the two icons (signature.ts
+ *  between): runes of one tier differ in a thin glyph under a glow common to
+ *  all. `near` is close enough for a lookalike match; farther, up to `far`,
+ *  the runner-up has to be clearly farther too. Measured on the 96 items in
+ *  the captures of issue #1: the right icon lies at 12 to 37, above 30 only
+ *  for Perfect essences, which stand apart from the rest. With the right icon
+ *  left out, items of another kind lie at 40 and up. */
+export const HDR = { near: 30, rival: 0.4, far: 42, farRatio: 1.15, farRival: 0.3 }
 /** Icons refined with small shifts after the first pass. */
 const SHORTLIST = 6
+const SHORTLIST_HDR = 10
+/** Icons an HDR frame's slot tint (hdr.ts slotTint) is added to. */
+const PRESELECT_HDR = 60
 /** Shifts tried, in frame px, to line the cell up with the icon. */
 const SHIFT = 4
 
@@ -80,6 +101,18 @@ export function accepted(best: number, second: number, apart = 0, clipped = fals
   )
 }
 
+/** The match in an HDR frame (see HDR), or null. Where clipping left a
+ *  lookalike about as near as the best icon, it can be either: a group that
+ *  names both. */
+export function acceptedHdr(icon: IconGroup, best: number, second: number, rivals: { g: IconGroup; t: number }[]): IconGroup | null {
+  const closest = Math.max(0, ...rivals.map((r) => r.t))
+  if (best <= HDR.near) {
+    const unsure = rivals.filter((r) => r.t > HDR.rival)
+    return unsure.length ? { ...icon, names: [icon, ...unsure.map((r) => r.g)].flatMap((g) => g.names) } : icon
+  }
+  return best <= HDR.far && second >= HDR.farRatio * best && closest <= HDR.farRival ? icon : null
+}
+
 /** The icon of the item in `box`. `cell` is the side of a plain stash cell:
  *  an icon is drawn that size, centred in its slot (gold-framed special-tab
  *  slots are larger than the icon). Items larger than one cell are compared
@@ -96,10 +129,20 @@ export function identify(img: Rgba, box: Box, cell: number, icons: IconGroup[]):
   if (!candidates.length) return { group: null, best: Infinity, second: Infinity, apart: 0, nearest: icons[0], at: { x: ix, y: iy, w: iw, h: ih } }
 
   const base = signature(img, ix, iy, iw, ih)
-  const shortlist = candidates
-    .map((g) => ({ g, d: distance(base, g.sig) }))
-    .sort((a, b) => a.d - b.d)
-    .slice(0, SHORTLIST)
+  const gain = candidates[0].gain
+  const nearest = (from: IconGroup[], n: number) =>
+    from
+      .map((g) => ({ g, d: distance(base, g.sig) }))
+      .sort((a, b) => a.d - b.d)
+      .slice(0, n)
+  let shortlist = nearest(candidates, gain ? PRESELECT_HDR : SHORTLIST)
+  if (gain) {
+    const tint = slotTint(img, box, gain)
+    shortlist = nearest(
+      shortlist.map(({ g }) => ({ ...g, sig: tinted(g.sig, tint) })),
+      SHORTLIST_HDR,
+    )
+  }
   // Box edges can be a pixel or two off: try small shifts for the shortlist.
   // A box wider than its icon (a gold-framed slot, or navy from beside the
   // slot taken in) may hold the icon anywhere in it: try every place.
@@ -134,5 +177,9 @@ export function identify(img: Rgba, box: Box, cell: number, icons: IconGroup[]):
     apart = Math.min(apart, near > 0 ? distance(best.at.sig, other.g.sig, mask) / near : Infinity)
   }
   const at = { x: ix + best.at.dx, y: iy + best.at.dy, w: iw, h: ih }
+  if (gain) {
+    const rivals = scored.slice(1).map(({ g }) => ({ g, t: between(best.at.sig, best.g.sig, g.sig) }))
+    return { group: acceptedHdr(best.g, best.d, second, rivals), best: best.d, second, apart, nearest: best.g, at }
+  }
   return { group: accepted(best.d, second, apart, best.g.clipped) ? best.g : null, best: best.d, second, apart, nearest: best.g, at }
 }

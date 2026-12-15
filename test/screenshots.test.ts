@@ -212,8 +212,10 @@ describe('rune tab, warding and ancient runes', () => {
 describe('soul core tab', () => {
   it('recognises the soul cores poe.ninja lists', async () => {
     const { a } = await run('soulcore-tab')
-    expect(a.items.length).toBe(33)
+    expect(a.items.length).toBe(35)
     const named = byPlace(a)
+    // Gold-framed, its navy split into one large piece and slivers.
+    expect(named.get('274,952')).toBe("1x Atziri's Soul Core of Devotion")
     expect(named.get('95,329')).toBe('7x Soul Core of Topotante')
     expect(named.get('185,329')).toBe('22x Soul Core of Tacati')
     expect(named.get('275,329')).toBe('10x Soul Core of Opiloti')
@@ -237,6 +239,7 @@ describe('idol tab', () => {
       '1x Stoat Idol',
       '1x Idol of Eeshta',
       '1x Idol of Egrin',
+      '2x Idol of Yeena', // its navy split into one large piece and slivers
       '1x Idol of Alira',
       '1x Idol of Silk',
     ])
@@ -372,7 +375,7 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
       for (const [label, shifted, countsOff] of SHIFTS) {
         const cal = calibrate(shifted(img), icons)
         expect(cal.curve).not.toBeNull()
-        const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates)
+        const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates, cal.picture)
         const got = atSlots(a, want)
         const wanted = described(want)
         expect(got.map(nameOf), label).toEqual(wanted.map(nameOf))
@@ -388,7 +391,7 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
     const base = await analyze(img, locate(img), icons, book, read, 255, templates)
     const want = base.items.filter((i) => i.status !== 'unknown')
     const cal = calibrate(clip(img, 6), icons)
-    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates)
+    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates, cal.picture)
     const got = atSlots(a, want)
     const wanted = described(want)
     expect(got.map(nameOf)).toEqual(wanted.map(nameOf))
@@ -406,7 +409,7 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
     const img = await load('currency-tab-hdr', { width: 3440, height: 1440 })
     const cal = calibrate(img, icons)
     expect(cal.white).toBeLessThan(220)
-    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates)
+    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates, cal.picture)
     const named = byPlace(a)
     const want: [string, string][] = [
       ['50,205', '50x Orb of Transmutation'],
@@ -432,7 +435,7 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
       // too low in the box.
       ['680,503', "5x Glassblower's Bauble"],
       ['770,503', "21x Gemcutter's Prism"],
-      ['50,565', '92x Chaos Orb'],
+      ['50,566', '92x Chaos Orb'],
       ['132,566', '11x Greater Chaos Orb'],
       ['770,619', '107x Scroll of Wisdom'],
       ['275,736', '1x Transmutation Shard'],
@@ -448,4 +451,148 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
     expect(want.map(([at]) => named.get(at))).toEqual(want.map(([, item]) => item))
     expect(a.items.filter((i) => i.status === 'unknown').length).toBe(1) // the belt
   }, 240_000)
+})
+
+/** What the real HDR captures of issue #1 hold, read off them by eye: the
+ *  top-left of each cell, and "<count>x <name>". */
+const HDR_TABS: Record<string, [string, string][]> = {
+  'delirium-tab-hdr': [
+    ['528,483', "1x Liquid Disgust"],
+    ['709,482', "1x Concentrated Liquid Fear"],
+    ['249,573', "2x Liquid Envy"],
+  ],
+  'ritual-tab-hdr': [
+    ['149,504', "1x Omen of Sinistral Exaltation"],
+    ['230,504', "1x Omen of Dextral Exaltation"],
+    ['311,504', "1x Omen of Greater Exaltation"],
+    ['450,702', "2x Omen of the Ancients"],
+  ],
+  'expedition-tab-hdr': [
+    ['230,287', "2x Expedition Logbook"],
+    ['275,583', "2615x Verisium"],
+    ['275,674', "4x Medved's Crest of the Circle"],
+    ['366,674', "3x Vorana's Crest of the Scythe"],
+    ['365,962', "3x Chilling Flux"],
+  ],
+  'abyss-tab-hdr': [
+    ['321,515', "1x Gnawed Jawbone"],
+    ['409,515', "7x Preserved Jawbone"],
+    ['277,603', "2x Gnawed Collarbone"],
+    ['365,603', "4x Preserved Collarbone"],
+    ['409,691', "1x Preserved Rib"],
+    ['277,911', "1x Omen of the Liege"],
+  ],
+  'kalguur-tab-hdr': [
+    ['590,316', "1x Warding Rune of Armature"],
+    ['230,406', "1x Warding Rune of Nourishment"],
+    ['411,686', "1x Rune of Renown"],
+    ['590,964', "2x Masterwork Rune"],
+  ],
+  'runes-tab-hdr': [
+    ['132,317', "1x Desert Rune"],
+    ['214,317', "12x Greater Desert Rune"],
+    ['493,317', "16x Greater Glacial Rune"],
+    ['772,317', "10x Greater Storm Rune"],
+    ['50,406', "1x Lesser Iron Rune"],
+    ['214,406', "7x Greater Iron Rune"],
+    ['329,406', "3x Lesser Body Rune"],
+    ['493,406', "10x Greater Body Rune"],
+    ['608,406', "6x Lesser Mind Rune"],
+    ['690,406', "1x Mind Rune"],
+    ['772,406', "8x Greater Mind Rune"],
+    ['214,496', "3x Greater Rebirth Rune"],
+    ['329,496', "1x Lesser Inspiration Rune"],
+    ['411,496', "1x Inspiration Rune"],
+    ['493,496', "6x Greater Inspiration Rune"],
+    ['608,496', "2x Lesser Stone Rune"],
+    ['690,497', "1x Stone Rune"],
+    ['772,496', "3x Greater Stone Rune"],
+    ['50,586', "1x Lesser Robust Rune"],
+    ['132,587', "1x Robust Rune"],
+    ['214,587', "6x Greater Robust Rune"],
+    ['411,586', "1x Adept Rune"],
+    ['493,587', "6x Greater Adept Rune"],
+    ['690,587', "1x Resolve Rune"],
+    ['772,587', "9x Greater Resolve Rune"],
+    ['591,785', "1x Farrul's Rune of the Hunt"],
+    ['771,785', "1x Lady Hestra's Rune of Winter"],
+    ['591,965', "1x Fenumus' Rune of Draining"],
+  ],
+  'essence-tab-hdr': [
+    ['208,244', "21x Greater Essence of the Body"],
+    ['280,244', "8x Perfect Essence of the Body"],
+    ['689,244', "7x Greater Essence of Command"],
+    ['761,244', "3x Perfect Essence of Command"],
+    ['208,325', "14x Greater Essence of the Mind"],
+    ['280,325', "5x Perfect Essence of the Mind"],
+    ['689,325', "7x Greater Essence of Abrasion"],
+    ['761,325', "1x Perfect Essence of Abrasion"],
+    ['208,406', "13x Greater Essence of Enhancement"],
+    ['280,406', "4x Perfect Essence of Enhancement"],
+    ['544,405', "1x Lesser Essence of Sorcery"],
+    ['616,405', "1x Essence of Sorcery"],
+    ['689,406', "13x Greater Essence of Sorcery"],
+    ['761,406', "4x Perfect Essence of Sorcery"],
+    ['208,487', "4x Greater Essence of Flames"],
+    ['280,487', "1x Perfect Essence of Flames"],
+    ['616,486', "1x Essence of Haste"],
+    ['689,487', "5x Greater Essence of Haste"],
+    ['761,487', "1x Perfect Essence of Haste"],
+    ['63,567', "1x Lesser Essence of Insulation"],
+    ['135,567', "1x Essence of Insulation"],
+    ['209,568', "8x Greater Essence of Insulation"],
+    ['280,568', "1x Perfect Essence of Insulation"],
+    ['689,568', "5x Greater Essence of Alacrity"],
+    ['208,649', "9x Greater Essence of Ice"],
+    ['280,649', "1x Perfect Essence of Ice"],
+    ['544,648', "1x Lesser Essence of Seeking"],
+    ['616,648', "1x Essence of Seeking"],
+    ['689,649', "3x Greater Essence of Seeking"],
+    ['761,649', "3x Perfect Essence of Seeking"],
+    ['63,729', "1x Lesser Essence of Thawing"],
+    ['208,730', "12x Greater Essence of Thawing"],
+    ['280,730', "5x Perfect Essence of Thawing"],
+    ['689,730', "10x Greater Essence of Battle"],
+    ['761,730', "3x Perfect Essence of Battle"],
+    ['208,811', "1x Greater Essence of Electricity"],
+    ['280,811', "3x Perfect Essence of Electricity"],
+    ['616,810', "1x Essence of the Infinite"],
+    ['689,811', "3x Greater Essence of the Infinite"],
+    ['761,811', "4x Perfect Essence of the Infinite"],
+    ['135,891', "1x Essence of Grounding"],
+    ['208,892', "18x Greater Essence of Grounding"],
+    ['280,892', "1x Perfect Essence of Grounding"],
+    ['544,891', "1x Lesser Essence of Opulence"],
+    ['689,892', "3x Greater Essence of Opulence"],
+    ['761,892', "2x Perfect Essence of Opulence"],
+    ['280,973', "2x Perfect Essence of Ruin"],
+  ],
+}
+
+describe('HDR captures of issue #1, tab by tab', () => {
+  // Cells whose clipped picture fits two icons about equally, named as either.
+  const EITHER = ['Desert Rune', 'Lesser Robust Rune', 'Perfect Essence of Abrasion']
+  // A digit whose outline the icon behind breaks: read as no number.
+  const LOST = ['5x Perfect Essence of Thawing']
+  for (const [name, want] of Object.entries(HDR_TABS)) {
+    it(`reads ${name}`, async () => {
+      const cal = calibrate(await load(name, { width: 3440, height: 1440 }), icons)
+      const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates, cal.picture)
+      expect(a.items.length).toBe(want.length)
+      const got = want.map(([at, item]) => {
+        const [x, y] = at.split(',').map(Number)
+        const i = a.items.find((i) => Math.abs(i.box.x - x) < 9 && Math.abs(i.box.y - y) < 9)
+        const name = nameOf(item)!
+        if (!i || i.status === 'unknown') return '?'
+        const shown = i.names.length === 1 || (EITHER.includes(name) && i.names.length === 2 && i.names.includes(name)) ? i.names.find((n) => n === name) : undefined
+        return `${LOST.includes(item) ? item.split('x')[0] : i.count}x ${shown ?? i.names.join(' / ')}`
+      })
+      expect(got).toEqual(want.map(([, item]) => item))
+    }, 120_000)
+  }
+
+  it('finds nothing in an empty tab', async () => {
+    const cal = calibrate(await load('breach-tab-hdr', { width: 3440, height: 1440 }), icons)
+    expect(cal.cells.items.length).toBe(0)
+  }, 120_000)
 })

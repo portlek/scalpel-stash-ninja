@@ -7,6 +7,10 @@
 
 /** Signature side length in pixels. */
 export const SIG = 16
+/** Side length the bundled icons are stored at: fine enough to clip an icon's
+ *  bright values the way an HDR capture does before averaging it down to a
+ *  signature (see hdr.ts). */
+export const FINE = 2 * SIG
 
 /** The navy background PoE draws behind an item in the stash. Icons are
  *  composited onto it, since their transparent parts show it in game. */
@@ -20,15 +24,15 @@ export interface Rgba {
 }
 
 /** Area-averaged RGB signature of the `w` x `h` box at (`x`, `y`) of `img`,
- *  `SIG` x `SIG` pixels. Transparent pixels are blended onto `ITEM_BG`. */
-export function signature(img: Rgba, x = 0, y = 0, w = img.width, h = img.height): Uint8Array {
-  const out = new Uint8Array(SIG * SIG * 3)
-  const sx = w / SIG
-  const sy = h / SIG
-  for (let j = 0; j < SIG; j++) {
+ *  `n` x `n` pixels. Transparent pixels are blended onto `ITEM_BG`. */
+export function signature(img: Rgba, x = 0, y = 0, w = img.width, h = img.height, n = SIG): Uint8Array {
+  const out = new Uint8Array(n * n * 3)
+  const sx = w / n
+  const sy = h / n
+  for (let j = 0; j < n; j++) {
     const y0 = y + j * sy
     const y1 = y0 + sy
-    for (let i = 0; i < SIG; i++) {
+    for (let i = 0; i < n; i++) {
       const x0 = x + i * sx
       const x1 = x0 + sx
       let r = 0
@@ -50,11 +54,33 @@ export function signature(img: Rgba, x = 0, y = 0, w = img.width, h = img.height
           wsum += wgt
         }
       }
-      const o = (j * SIG + i) * 3
+      const o = (j * n + i) * 3
       if (wsum > 0) {
         out[o] = Math.round(r / wsum)
         out[o + 1] = Math.round(g / wsum)
         out[o + 2] = Math.round(b / wsum)
+      }
+    }
+  }
+  return out
+}
+
+/** A signature from the `FINE` x `FINE` picture of an icon, each value first
+ *  taken through `lut` when given. */
+export function coarse(fine: Uint8Array, lut?: Uint8Array): Uint8Array {
+  const out = new Uint8Array(SIG * SIG * 3)
+  const k = FINE / SIG
+  for (let j = 0; j < SIG; j++) {
+    for (let i = 0; i < SIG; i++) {
+      for (let ch = 0; ch < 3; ch++) {
+        let sum = 0
+        for (let y = 0; y < k; y++) {
+          for (let x = 0; x < k; x++) {
+            const v = fine[((j * k + y) * FINE + i * k + x) * 3 + ch]
+            sum += lut ? lut[v] : v
+          }
+        }
+        out[(j * SIG + i) * 3 + ch] = Math.round(sum / (k * k))
       }
     }
   }
@@ -74,14 +100,37 @@ export function compared(i: number, j: number): boolean {
  *  so colour counts double. */
 const CHROMA = 2
 
-/** Squared difference of pixel `k` of two signatures, in an opponent colour
- *  space: brightness, red-green and yellow-blue. */
-function pixelDiff(a: Uint8Array, b: Uint8Array, k: number): number {
+/** Difference of pixel `k` of two signatures, in an opponent colour space:
+ *  brightness, red-green and yellow-blue. */
+function opponent(a: Uint8Array, b: Uint8Array, k: number): [number, number, number] {
   const o = k * 3
-  const dy = (a[o] + a[o + 1] + a[o + 2] - b[o] - b[o + 1] - b[o + 2]) / 3
-  const d1 = a[o] - a[o + 1] - (b[o] - b[o + 1])
-  const d2 = (a[o] + a[o + 1]) / 2 - a[o + 2] - ((b[o] + b[o + 1]) / 2 - b[o + 2])
+  return [
+    (a[o] + a[o + 1] + a[o + 2] - b[o] - b[o + 1] - b[o + 2]) / 3,
+    a[o] - a[o + 1] - (b[o] - b[o + 1]),
+    (a[o] + a[o + 1]) / 2 - a[o + 2] - ((b[o] + b[o + 1]) / 2 - b[o + 2]),
+  ]
+}
+
+function pixelDiff(a: Uint8Array, b: Uint8Array, k: number): number {
+  const [dy, d1, d2] = opponent(a, b, k)
   return dy * dy + CHROMA * (d1 * d1 + d2 * d2)
+}
+
+/** Where `s` lies between icons `a` and `b`: 0 at `a`, 1 at `b`, 0.5 as near
+ *  to one as to the other. What sets `s` apart from both alike (a glow the
+ *  game adds, the tint of a gold-framed slot) does not count, which a ratio
+ *  of distances would drown in it. */
+export function between(s: Uint8Array, a: Uint8Array, b: Uint8Array): number {
+  let num = 0
+  let den = 0
+  for (let k = 0; k < SIG * SIG; k++) {
+    if (!compared(k % SIG, Math.floor(k / SIG))) continue
+    const p = opponent(s, a, k)
+    const q = opponent(b, a, k)
+    num += p[0] * q[0] + CHROMA * (p[1] * q[1] + p[2] * q[2])
+    den += q[0] * q[0] + CHROMA * (q[1] * q[1] + q[2] * q[2])
+  }
+  return den > 0 ? num / den : 0.5
 }
 
 /** Root-mean-square difference over the compared pixels (0 = equal), or
