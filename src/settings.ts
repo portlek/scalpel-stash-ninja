@@ -27,6 +27,17 @@ export interface LastLog {
   log: string[]
 }
 
+/** The stash area of the last capture, as the plugin saw it (developer mode). */
+export interface LastFrame {
+  at: number
+  /** The whole captured frame's size. */
+  width: number
+  height: number
+  /** An image data URL, or missing when the frame was too large to store. */
+  image?: string
+  skipped?: string
+}
+
 /** The stored settings; missing or invalid values fall back to the defaults. */
 export async function loadConfig(ctx: ScalpelPluginContext): Promise<Config> {
   const get = (key: string) => ctx.storage.get<unknown>(key).catch(() => null)

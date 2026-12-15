@@ -5,9 +5,11 @@ import { CURRENCIES, CURRENCY_LABEL, type Currency } from './prices'
 import {
   type Config,
   DEFAULT_CONFIG,
+  type LastFrame,
   type LastLog,
   loadConfig,
   STORAGE_CURRENCY,
+  STORAGE_LAST_FRAME,
   STORAGE_LAST_LOG,
   STORAGE_MIN_LABEL,
   STORAGE_SHOW_SUMMARY,
@@ -227,14 +229,79 @@ function useDeveloperMode(): boolean {
   return dev
 }
 
+/** The last capture as a PNG (what GitHub and chat apps take from the clipboard). */
+async function framePng(url: string): Promise<Blob> {
+  const image = new Image()
+  image.src = url
+  await image.decode()
+  const canvas = document.createElement('canvas')
+  canvas.width = image.naturalWidth
+  canvas.height = image.naturalHeight
+  canvas.getContext('2d')!.drawImage(image, 0, 0)
+  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no PNG'))), 'image/png'))
+}
+
+/** The stash area of the last capture, to copy or save for a bug report:
+ *  with HDR and similar settings the capture can look unlike a screenshot. */
+function LastCapture({ frame }: { frame: LastFrame }) {
+  const [status, setStatus] = useState('')
+  const say = (s: string) => {
+    setStatus(s)
+    setTimeout(() => setStatus((now) => (now === s ? '' : now)), 3000)
+  }
+  if (!frame.image) return <div style={{ color: dim, marginTop: 8 }}>Capture not stored ({frame.skipped ?? 'too large'}).</div>
+  const url = frame.image
+  const copy = () =>
+    void framePng(url)
+      .then((png) => navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]))
+      .then(
+        () => say('Copied: paste it into the GitHub issue.'),
+        () => say('Copy failed: use Save instead.'),
+      )
+  const save = () =>
+    void framePng(url)
+      .then((png) => {
+        const a = document.createElement('a')
+        a.href = URL.createObjectURL(png)
+        a.download = `stash-ninja-capture-${frame.at}.png`
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(a.href), 10_000)
+      })
+      .catch(() => say('Save failed.'))
+  return (
+    <div style={{ marginTop: 10 }}>
+      <div style={{ display: 'flex', gap: 12, alignItems: 'baseline', marginBottom: 6 }}>
+        <span style={{ fontWeight: 600 }}>Last capture</span>
+        <span style={{ color: dim }}>
+          {frame.width}x{frame.height}
+        </span>
+        <button type="button" onClick={copy} style={linkButton}>
+          Copy
+        </button>
+        <button type="button" onClick={save} style={linkButton}>
+          Save
+        </button>
+        <span style={{ color: dim }}>{status}</span>
+      </div>
+      <img src={url} alt="The stash as the plugin captured it" style={{ maxWidth: '100%', borderRadius: 4 }} />
+    </div>
+  )
+}
+
 export function Panel({ ctx }: { ctx: ScalpelPluginContext }) {
   const [last, setLast] = useState<LastLog | null>(null)
+  const [frame, setFrame] = useState<LastFrame | null>(null)
   const dev = useDeveloperMode()
-  const reloadLog = () =>
+  const reloadLog = () => {
     void ctx.storage
       .get<LastLog>(STORAGE_LAST_LOG)
       .then(setLast)
       .catch(() => undefined)
+    void ctx.storage
+      .get<LastFrame>(STORAGE_LAST_FRAME)
+      .then(setFrame)
+      .catch(() => undefined)
+  }
   useEffect(reloadLog, [])
 
   return (
@@ -255,6 +322,7 @@ export function Panel({ ctx }: { ctx: ScalpelPluginContext }) {
             <>
               <div style={{ color: dim, marginBottom: 6 }}>{new Date(last.at).toLocaleString()}</div>
               <pre style={{ margin: 0, fontSize: 11, whiteSpace: 'pre-wrap', userSelect: 'text' }}>{last.log.join('\n')}</pre>
+              {frame && <LastCapture frame={frame} />}
             </>
           ) : (
             <div style={{ color: dim }}>No reading yet.</div>

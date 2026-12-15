@@ -33,7 +33,7 @@ Everything is in the plugin's **Stash Ninja** tab in Scalpel:
 - **Currency:** Exalted Orb, Chaos Orb, Divine Orb, or **Auto** (the default): divines for stacks worth a divine or more, exalted orbs for the rest.
 - **Hide stacks worth less than** a number of exalted orbs, to keep the labels to what matters.
 - **Show the tab total** and **Mark items without a price** can be turned on or off.
-- **Last reading** (developer mode only): what the last run found and matched, for troubleshooting.
+- **Last reading** (developer mode only): what the last run found and matched, and the stash as the plugin captured it, with **Copy** and **Save** to attach it to a bug report. With HDR and similar settings the capture can look unlike a screenshot.
 
 Changes apply the next time you open the overlay.
 
