@@ -6,6 +6,7 @@
  */
 
 import type { Box } from './detect'
+import type { TemplateReader } from './digits/read'
 import type { Rgba } from './signature'
 
 /** The part of a cell the stack size can occupy (fractions of the cell). */
@@ -131,6 +132,10 @@ export function findGlyphs(img: Rgba, box: Box, weak = false, white = 255): Glyp
     if (!run.length) {
       if (g.x0 > 0.25 * box.w) break
       run.push(g)
+    } else if (g.x0 <= run[run.length - 1].x1 && run.length > 1) {
+      // Two shapes over each other: one is a piece of the icon. The digit
+      // is the one level with the first.
+      if (Math.abs(g.y0 - run[0].y0) < Math.abs(run[run.length - 1].y0 - run[0].y0)) run[run.length - 1] = g
     } else if (g.x0 - run[run.length - 1].x1 <= 0.09 * box.w && Math.abs(g.y0 - run[0].y0) <= level) run.push(g)
     else break
   }
@@ -244,4 +249,37 @@ export async function readCount(img: Rgba, box: Box, read: DigitReader, white = 
     if (text) return Number(text)
   }
   return fallback ?? 1
+}
+
+/** A digit told apart by templates is trusted from this score, this far
+ *  ahead of the runner-up. */
+export const SURE = { score: 0.7, margin: 0.04 }
+
+/** Stack size of the item in `box`, its digit shapes told apart by digit
+ *  templates instead of an OCR engine: 1 when the cell shows no number. */
+export function readCountByTemplates(img: Rgba, box: Box, reader: TemplateReader, white = 255): { count: number; sure: boolean } {
+  const found = digitShapes(img, box, white)
+  if (!found.glyphs.length) return { count: 1, sure: true }
+  // A shape joined to the icon can reach under a neighbouring digit, which
+  // is a shape of its own: each shape spans only what no narrower shape over
+  // it does, and the digits are read in that order.
+  const spans = found.glyphs.map((g) => {
+    let x0 = g.x0
+    let x1 = g.x1
+    for (const h of found.glyphs) {
+      if (h === g || h.x1 - h.x0 >= g.x1 - g.x0 || h.x1 < x0 || h.x0 > x1) continue
+      if (h.x0 <= x0 + 2) x0 = Math.max(x0, h.x1 + 1)
+      else if (h.x1 >= x1 - 2) x1 = Math.min(x1, h.x0 - 1)
+    }
+    return { g, x0, x1 }
+  })
+  let text = ''
+  let sure = true
+  for (const { g, x0, x1 } of spans.filter((s) => s.x1 - s.x0 >= 2).sort((a, b) => a.x0 - b.x0)) {
+    const c = reader.classify(img, { x: box.x + x0, y: box.y + g.y0, w: x1 - x0 + 1, h: g.y1 - g.y0 + 1 }, white)
+    text += c.digit
+    if (c.score < SURE.score || c.score - c.second < SURE.margin) sure = false
+  }
+  const count = Number(text)
+  return count ? { count, sure } : { count: 1, sure: false }
 }

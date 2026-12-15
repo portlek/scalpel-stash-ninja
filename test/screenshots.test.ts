@@ -14,7 +14,9 @@ import { analyze, type Analysis, locate, summarize } from '../src/analyze'
 import { applyCurve, calibrate } from '../src/calibrate'
 import type { DigitReader } from '../src/count'
 import { type Box, stashRight } from '../src/detect'
+import digitFile from '../src/data/digits.json'
 import iconFile from '../src/data/icons.json'
+import { TemplateReader, type TemplateSet } from '../src/digits/read'
 import { type IconFile, loadIcons } from '../src/identify'
 import { DIGIT_PARAMS, readerPool, tesseractReader } from '../src/ocr'
 import { priceBook } from '../src/prices'
@@ -24,6 +26,9 @@ import type { Rgba } from '../src/signature'
 const icons = loadIcons(iconFile as IconFile)
 const entries = (JSON.parse(readFileSync('testdata/prices.json', 'utf-8')) as { entries: PriceEntry[] }).entries
 const book = priceBook(entries, 2)
+/** Stack sizes are read by the digit templates, and by tesseract where they
+ *  are unsure (as the plugin does). The frames are all 1440 px tall. */
+const templates = new TemplateReader(digitFile as TemplateSet, 1440)
 
 /** The screenshots are crops of the top-left of a 2560x1440 game window. */
 const FRAME = { width: 2560, height: 1440 }
@@ -63,7 +68,7 @@ afterAll(async () => {
 
 async function run(name: string): Promise<{ img: Rgba; a: Analysis }> {
   const img = await load(name)
-  const a = await analyze(img, locate(img), icons, book, read)
+  const a = await analyze(img, locate(img), icons, book, read, 255, templates)
   const summary = summarize(a.items)
   const svg = renderPrices(a.items, summary, a.cell, img.width, img.height, roughMeasure, {
     book,
@@ -349,12 +354,11 @@ const described = (items: Analysis['items']) => items.map((w) => `${w.count}x ${
 const nameOf = (s: string | undefined) => s?.replace(/^\d+x /, '')
 
 describe('colours shifted (HDR, brightness, limited RGB range)', () => {
-  // A clipped frame loses the top of every icon and of the stack sizes: a
-  // thin digit against a bright icon can be lost with it (one rune).
+  // A clipped frame loses the top of every icon and of the stack sizes.
   const SHIFTS: [string, (img: Rgba) => Rgba, number][] = [
     ['17/224/0.89', (img) => shift(img, 17, 224, 0.89), 0],
     ['16/235/1', (img) => shift(img, 16, 235, 1), 0],
-    ['clipped x2', (img) => clip(img, 2), 1],
+    ['clipped x2', (img) => clip(img, 2), 0],
   ]
   for (const name of ['regular-tab-live', 'essence-tab', 'runes-tab-live-3']) {
     it(`reads ${name} as with the default colours`, async () => {
@@ -363,12 +367,12 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
       const plain = calibrate(img, icons)
       expect(plain.curve).toBeNull()
       expect(plain.img).toBe(img)
-      const base = await analyze(img, { boxes: plain.cells.items, cell: plain.cells.cell }, icons, book, read)
+      const base = await analyze(img, { boxes: plain.cells.items, cell: plain.cells.cell }, icons, book, read, 255, templates)
       const want = base.items.filter((i) => i.status !== 'unknown')
       for (const [label, shifted, countsOff] of SHIFTS) {
         const cal = calibrate(shifted(img), icons)
         expect(cal.curve).not.toBeNull()
-        const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white)
+        const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates)
         const got = atSlots(a, want)
         const wanted = described(want)
         expect(got.map(nameOf), label).toEqual(wanted.map(nameOf))
@@ -381,17 +385,18 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
     // The navy (5, 6, 28) showed as about (24, 26, 74): the game's white six
     // times the capture's, in linear light; most of every icon clipped.
     const img = await load('currency-tab-live')
-    const base = await analyze(img, locate(img), icons, book, read)
+    const base = await analyze(img, locate(img), icons, book, read, 255, templates)
     const want = base.items.filter((i) => i.status !== 'unknown')
     const cal = calibrate(clip(img, 6), icons)
-    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white)
+    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates)
     const got = atSlots(a, want)
     const wanted = described(want)
     expect(got.map(nameOf)).toEqual(wanted.map(nameOf))
     // At this much clipping the anti-aliased edges of the digits clip too:
-    // bolder digits, a few of which tesseract takes for others (0 as 6).
+    // bolder digits, which tesseract took for others (5 as 2); the templates
+    // tell them apart.
     const off = got.filter((g, i) => g !== wanted[i])
-    expect(off.length, off.join(', ')).toBeLessThanOrEqual(2)
+    expect(off, off.join(', ')).toEqual([])
   }, 240_000)
 
   it('reads the HDR capture of issue #1', async () => {
@@ -401,7 +406,7 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
     const img = await load('currency-tab-hdr', { width: 3440, height: 1440 })
     const cal = calibrate(img, icons)
     expect(cal.white).toBeLessThan(220)
-    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white)
+    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates)
     const named = byPlace(a)
     const want: [string, string][] = [
       ['50,205', '50x Orb of Transmutation'],
@@ -437,11 +442,10 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
       ['167,835', '1x Crimson Copper'],
       ['248,835', '1x Crimson Silver'],
       ['329,835', '1x Crimson Leather'],
+      ['491,835', '8x Crimson Iron'],
       ['572,835', '1x Scarlet Hide'],
     ]
     expect(want.map(([at]) => named.get(at))).toEqual(want.map(([, item]) => item))
-    // Its 8 reads as 3: bolder than in a frame without HDR.
-    expect(nameOf(named.get('491,835'))).toBe('Crimson Iron')
     expect(a.items.filter((i) => i.status === 'unknown').length).toBe(1) // the belt
   }, 240_000)
 })

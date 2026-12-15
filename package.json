@@ -7,6 +7,7 @@
     "build": "vite build && node scripts/copy-manifest.mjs",
     "install:scalpel": "npm run build && node scripts/install.mjs",
     "icons": "node scripts/build-icons.ts",
+    "digits": "vitest run --config vitest.digits.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

@@ -6,7 +6,9 @@ import { analyze, summarize } from './analyze'
 import { calibrate } from './calibrate'
 import { panelRect, stashRight } from './detect'
 import type { DigitReader } from './count'
+import digitFile from './data/digits.json'
 import iconFile from './data/icons.json'
+import { TemplateReader, type TemplateSet } from './digits/read'
 import { type IconFile, loadIcons } from './identify'
 import { DIGIT_PARAMS, readerPool, tesseractReader } from './ocr'
 import { priceBook } from './prices'
@@ -23,10 +25,19 @@ const READ_WIDTH = 0.66
 
 let readerPromise: Promise<DigitReader> | null = null
 
+/** The digit templates, resampled for the last frame height seen. */
+let templates: { height: number; reader: TemplateReader } | null = null
+function getTemplates(height: number): TemplateReader {
+  if (templates?.height !== height) templates = { height, reader: new TemplateReader(digitFile as TemplateSet, height) }
+  return templates.reader
+}
+
 const WORKERS = Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 1))
 
 /** Tesseract workers, created on first use (the first run downloads the OCR
- *  engine and English data from jsDelivr; the browser caches them after that). */
+ *  engine and English data from jsDelivr; the browser caches them after that).
+ *  Stack sizes are read with the digit templates; OCR only reads the ones
+ *  they are unsure of. */
 function getReader(): Promise<DigitReader> {
   const encode = (img: Rgba) => {
     const canvas = document.createElement('canvas')
@@ -197,13 +208,16 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
       void saveFrame(ctx, img).catch((e) => ctx.log('stash ninja: frame not saved', e))
       return
     }
-    show(renderPending(located.boxes, frame.width, frame.height, readerPromise ? 'pricing…' : 'loading OCR…'), frame)
+    show(renderPending(located.boxes, frame.width, frame.height, 'pricing…'), frame)
+    // Loaded in the background, for the stack sizes the templates are unsure of.
+    void getReader().catch(() => undefined)
+    const read: DigitReader = (digits) => getReader().then((r) => r(digits))
 
     try {
-      const [read, cfg, snap] = await Promise.all([getReader(), loadConfig(ctx), getSnapshot(ctx)])
+      const [cfg, snap] = await Promise.all([loadConfig(ctx), getSnapshot(ctx)])
       const tOcr = performance.now()
       const book = priceBook(snap.prices, ctx.getPoeVersion())
-      const a = await analyze(cal.img, located, cal.icons, book, read, cal.white)
+      const a = await analyze(cal.img, located, cal.icons, book, read, cal.white, getTemplates(img.height))
       if (cal.note) a.log.unshift(cal.note)
       const tEnd = performance.now()
       if (id !== run) return
@@ -227,7 +241,10 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
           (snap.updatedAt ? ` from ${new Date(snap.updatedAt).toLocaleTimeString()}` : ' (not fetched yet)') +
           `, 1 div = ${book.rates.divine?.toFixed(1) ?? '?'} ${book.base}; icons from ${(iconFile as IconFile).builtAt}`,
       )
-      a.log.push(`time: capture ${ms(t0, tCap)}, cells ${ms(tCap, tCal)}, OCR start ${ms(tCal, tOcr)}, analysis ${ms(tOcr, tEnd)} (${WORKERS} workers, ${captured})`)
+      const ocr = a.items.filter((i) => i.status !== 'unknown' && i.countBy === 'ocr').length
+      a.log.push(
+        `time: capture ${ms(t0, tCap)}, cells ${ms(tCap, tCal)}, prices ${ms(tCal, tOcr)}, analysis ${ms(tOcr, tEnd)} (stack sizes by OCR: ${ocr}, ${captured})`,
+      )
       void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log: a.log })
       void saveFrame(ctx, img).catch((e) => ctx.log('stash ninja: frame not saved', e))
     } catch (e) {

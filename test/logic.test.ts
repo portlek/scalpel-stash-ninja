@@ -122,6 +122,7 @@ describe('summary', () => {
     status,
     names: [name],
     count,
+    countBy: 'templates',
     each: total,
     total,
     best: 0,
