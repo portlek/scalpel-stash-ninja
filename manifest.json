@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "id": "scalpel-stash-ninja",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "name": "Stash Ninja",
   "description": "poe.ninja prices on every currency-exchange item in a PoE2 stash tab, with the tab total",
   "author": "portlek",
