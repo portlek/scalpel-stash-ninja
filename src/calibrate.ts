@@ -1,0 +1,317 @@
+/**
+ * Undoes a frame's colour shift. HDR, a raised brightness or gamma, a limited
+ * RGB range or a colour profile change every colour the game draws: the item
+ * background leaves the range detect.ts looks for, and icons, stack sizes and
+ * tier marks drift away from what the rest of the plugin expects. Such a
+ * shift keeps the order of values in each channel, so it is a monotone curve
+ * per channel, and it can be read off the frame itself: the stash cells hold
+ * known icons. Each cell is matched to the icons in a way the shift does not
+ * change (allowing a per-channel scale and offset), the cell's values are
+ * paired with the matched icon's, and a curve from frame values to icon
+ * values is fitted to the pairs. The frame is mapped through it, and the rest
+ * of the plugin works on that.
+ */
+
+import { type Box, type Cells, findItems, isItemBg, NAVY, NAVY_AT, type Navy, navyCandidates, navyCentre, panelRect } from './detect'
+import { type IconGroup, identify } from './identify'
+import { compared, type Rgba, SIG, signature } from './signature'
+
+/** Per channel (r, g, b), frame value to reference value. */
+export type Curve = [Uint8Array, Uint8Array, Uint8Array]
+
+/** Pixels of a signature that are compared (the stack size and tier mark
+ *  corners are left out). */
+const PIXELS: number[] = []
+for (let j = 0; j < SIG; j++) for (let i = 0; i < SIG; i++) if (compared(i, j)) PIXELS.push(j * SIG + i)
+
+/** A cell matches an icon when, after the best per-channel scale and offset,
+ *  its signature is at most this far from the icon's (RMS per value). */
+const MATCH = 14
+/** Scales allowed per channel in a match. */
+const SCALE = { min: 0.65, max: 1.6 }
+/** Shifts tried, in frame px, to line a matched cell up with its icon. */
+const SHIFT = 3
+/** Cells needed to fit a curve. */
+const MIN_CELLS = 3
+/** A frame value bin counts in the fit with at least this many pairs. */
+const MIN_PAIRS = 3
+
+/** RMS difference of signature `s` from icon `t` after the best per-channel
+ *  scale and offset. */
+export function shiftedDistance(s: Uint8Array, t: Uint8Array): number {
+  let sum = 0
+  for (let ch = 0; ch < 3; ch++) {
+    let mt = 0
+    let ms = 0
+    for (const k of PIXELS) {
+      mt += t[k * 3 + ch]
+      ms += s[k * 3 + ch]
+    }
+    mt /= PIXELS.length
+    ms /= PIXELS.length
+    let st = 0
+    let tt = 0
+    for (const k of PIXELS) {
+      const d = t[k * 3 + ch] - mt
+      st += d * (s[k * 3 + ch] - ms)
+      tt += d * d
+    }
+    const a = tt > 1 ? Math.min(SCALE.max, Math.max(SCALE.min, st / tt)) : 1
+    for (const k of PIXELS) {
+      const e = s[k * 3 + ch] - ms - a * (t[k * 3 + ch] - mt)
+      sum += e * e
+    }
+  }
+  return Math.sqrt(sum / (3 * PIXELS.length))
+}
+
+/** Exponents tried for a channel's curve. */
+const GAMMA = { min: 0.5, max: 2, step: 0.01 }
+
+/** A value the game draws the same in every frame, and how it shows in this
+ *  one: the ends of the curve, which icon pairs pin down poorly (see fitCurve). */
+export interface Anchor {
+  ref: number
+  frame: number
+}
+
+/**
+ * A map from frame values to reference values, fitted to (frame, reference)
+ * pairs of one channel. The shift is taken to be frame = c + k * (ref / 255)^γ,
+ * which covers a lifted black level (c), a lowered white level (c + k) and a
+ * changed gamma (γ): HDR tone mapping, brightness and gamma settings and a
+ * limited RGB range are all close to it. Three numbers fitted to thousands of
+ * pairs stay right between the values the icons happen to show. Fitted on the
+ * median frame value per reference value, each weighted by the square root of
+ * its pair count (the navy alone would outweigh everything else); `anchors`
+ * weigh as much as all of those together.
+ */
+export function fitChannel(pairs: [number, number][], anchors: Anchor[] = []): Uint8Array {
+  const bins: number[][] = Array.from({ length: 256 }, () => [])
+  for (const [v, r] of pairs) bins[r].push(v)
+  const pts: { x: number; y: number; w: number }[] = []
+  for (let r = 0; r < 256; r++) {
+    if (bins[r].length < MIN_PAIRS) continue
+    const sorted = bins[r].sort((a, b) => a - b)
+    pts.push({ x: r / 255, y: sorted[sorted.length >> 1], w: Math.sqrt(sorted.length) })
+  }
+  const total = pts.reduce((sum, p) => sum + p.w, 0)
+  for (const a of anchors) pts.push({ x: a.ref / 255, y: a.frame, w: total || 1 })
+  let best = { err: Infinity, c: 0, k: 255, g: 1 }
+  for (let g = GAMMA.min; g <= GAMMA.max + 1e-9; g += GAMMA.step) {
+    // Weighted least squares for y = c + k * x^g.
+    let sw = 0
+    let sx = 0
+    let sy = 0
+    let sxx = 0
+    let sxy = 0
+    for (const p of pts) {
+      const x = p.x ** g
+      sw += p.w
+      sx += p.w * x
+      sy += p.w * p.y
+      sxx += p.w * x * x
+      sxy += p.w * x * p.y
+    }
+    const det = sw * sxx - sx * sx
+    if (det <= 0) continue
+    const k = (sw * sxy - sx * sy) / det
+    const c = (sy - k * sx) / sw
+    if (k <= 0) continue
+    let err = 0
+    for (const p of pts) err += p.w * (c + k * p.x ** g - p.y) ** 2
+    if (err < best.err) best = { err, c, k, g }
+  }
+  const out = new Uint8Array(256)
+  for (let v = 0; v < 256; v++) {
+    const t = Math.max(0, Math.min(1, (v - best.c) / best.k))
+    out[v] = Math.round(255 * t ** (1 / best.g))
+  }
+  return out
+}
+
+export interface Fit {
+  curve: Curve
+  /** Cells that matched an icon (and gave the pairs). */
+  matched: number
+}
+
+/** The curve from `img`'s values to the icons', fitted on the 1x1 cells of
+ *  `cells` that match an icon. */
+export function fitCurve(img: Rgba, cells: Cells, icons: IconGroup[]): Fit {
+  const singles = icons.filter((g) => g.w === 1 && g.h === 1)
+  const { cell } = cells
+  const pairs: [number, number][][] = [[], [], []]
+  const used: Box[] = []
+  let matched = 0
+  for (const box of cells.items) {
+    if (Math.round(box.w / cell) > 1 || Math.round(box.h / cell) > 1) continue
+    const x = Math.round(box.x + (box.w - cell) / 2)
+    const y = Math.round(box.y + (box.h - cell) / 2)
+    const sig = signature(img, x, y, cell, cell)
+    // Lookalikes (runes or essences of one family) would give about the same
+    // pairs: the nearest icon will do, without a margin over the runner-up.
+    let icon = singles[0]
+    let best = Infinity
+    for (const g of singles) {
+      const d = shiftedDistance(sig, g.sig)
+      if (d < best) {
+        best = d
+        icon = g
+      }
+    }
+    let at = sig
+    for (let dy = -SHIFT; dy <= SHIFT; dy++) {
+      for (let dx = -SHIFT; dx <= SHIFT; dx++) {
+        if (!dx && !dy) continue
+        const s = signature(img, x + dx, y + dy, cell, cell)
+        const d = shiftedDistance(s, icon.sig)
+        if (d < best) {
+          best = d
+          at = s
+        }
+      }
+    }
+    if (best > MATCH) continue
+    matched++
+    for (const k of PIXELS) for (let ch = 0; ch < 3; ch++) pairs[ch].push([at[k * 3 + ch], icon.sig[k * 3 + ch]])
+    used.push(box)
+  }
+  // The ends of the curve: the navy behind the icons, and the white of the
+  // stack sizes.
+  const anchors: Anchor[][] = [[], [], []]
+  const navy = meanNavy(img, used, cells.navy)
+  const white = stackWhite(img, used)
+  for (let ch = 0; ch < 3; ch++) {
+    if (navy) anchors[ch].push({ ref: GAME_NAVY[ch], frame: navy[ch] })
+    if (white) anchors[ch].push({ ref: GAME_WHITE, frame: white[ch] })
+  }
+  return { curve: [0, 1, 2].map((ch) => fitChannel(pairs[ch], anchors[ch])) as Curve, matched }
+}
+
+/** The item background's mean colour with default display settings. */
+const GAME_NAVY = [5, 6, 28]
+/** The stack sizes' white with default display settings. */
+const GAME_WHITE = 254
+/** The stack size corner of a cell (fractions of the cell; see count.ts). */
+const CORNER = { w: 0.85, h: 0.45 }
+
+/** Mean colour of the item background (on `navy`) in `boxes`. */
+function meanNavy(img: Rgba, boxes: Box[], navy: Navy): number[] | null {
+  const sum = [0, 0, 0]
+  let n = 0
+  for (const box of boxes) {
+    for (let y = box.y; y < box.y + box.h; y++) {
+      for (let x = box.x; x < box.x + box.w; x++) {
+        const o = (y * img.width + x) * 4
+        if (!isItemBg(img.data[o], img.data[o + 1], img.data[o + 2], navy)) continue
+        n++
+        for (let ch = 0; ch < 3; ch++) sum[ch] += img.data[o + ch]
+      }
+    }
+  }
+  return n ? sum.map((v) => v / n) : null
+}
+
+/** The white of the stack sizes in `boxes`: per cell, the brightest grey pixel
+ *  in the corner the size is printed in; of those, the upper quartile (some
+ *  cells show no size). Null when it is not a light grey. */
+function stackWhite(img: Rgba, boxes: Box[]): number[] | null {
+  const tops: number[][] = []
+  for (const box of boxes) {
+    let top: number[] | null = null
+    for (let y = box.y; y < box.y + box.h * CORNER.h; y++) {
+      for (let x = box.x; x < box.x + box.w * CORNER.w; x++) {
+        const o = (y * img.width + x) * 4
+        const p = [img.data[o], img.data[o + 1], img.data[o + 2]]
+        if (Math.max(...p) - Math.min(...p) > 12) continue
+        if (!top || Math.min(...p) > Math.min(...top)) top = p
+      }
+    }
+    if (top) tops.push(top)
+  }
+  if (tops.length < MIN_CELLS) return null
+  tops.sort((a, b) => Math.min(...a) - Math.min(...b))
+  const white = tops[Math.floor(tops.length * 0.75)]
+  return Math.min(...white) >= 128 ? white : null
+}
+
+export function applyCurve(img: Rgba, curve: Curve): Rgba {
+  const data = new Uint8ClampedArray(img.data.length)
+  for (let o = 0; o < data.length; o += 4) {
+    data[o] = curve[0][img.data[o]]
+    data[o + 1] = curve[1][img.data[o + 1]]
+    data[o + 2] = curve[2][img.data[o + 2]]
+    data[o + 3] = img.data[o + 3]
+  }
+  return { width: img.width, height: img.height, data }
+}
+
+/** Cells of `cells` whose icon is recognised in `img`. */
+function recognised(img: Rgba, cells: Cells, icons: IconGroup[]): number {
+  return cells.items.filter((box) => identify(img, box, cells.cell, icons).group).length
+}
+
+/** A frame whose item background is centred this close to the default
+ *  navy's (in max(r, g) and in blue) has its colours as the game draws them. */
+const TRUE_NAVY = 5
+/** A mapped frame that recognises this share of its cells ends the search. */
+const TRUSTED = 0.8
+
+export interface Calibration {
+  /** The frame to read: the frame itself, or mapped through `curve`. */
+  img: Rgba
+  /** The item cells to read in `img`. */
+  cells: Cells
+  curve: Curve | null
+  /** What was found, for the debug log (empty when the frame was trusted). */
+  note: string
+}
+
+/**
+ * The frame to read and its cells, with the frame's colour shift undone when
+ * it has one. A frame whose cells, found on the default item background, show
+ * the default navy is taken as it is, at no extra cost. Otherwise a curve is
+ * fitted (on those cells, or failing that on the cells of the most common
+ * navy-like shade that hold icons), and the mapped frame is read
+ * when it is recognised clearly better: on a frame without a shift the fit is
+ * only about the identity, since icons in game differ a little from the trade
+ * site's pictures. The cells to read in the mapped frame are found again in
+ * it, or are the cells the fit was made on, whichever is recognised better: a
+ * curve a few values off at the dark end can join neighbouring cells on the
+ * default background.
+ */
+export function calibrate(img: Rgba, icons: IconGroup[], area: Box = panelRect(img.width, img.height)): Calibration {
+  const plain = findItems(img, area)
+  const centre = navyCentre(img, plain.items)
+  if (centre && Math.abs(centre.rg - NAVY_AT.rg) <= TRUE_NAVY && Math.abs(centre.b - NAVY_AT.b) <= TRUE_NAVY) {
+    return { img, cells: plain, curve: null, note: '' }
+  }
+  const before = plain.items.length ? recognised(img, plain, icons) : 0
+  const kept = (note: string): Calibration => ({ img, cells: plain, curve: null, note: `${note}; recognised ${before}/${plain.items.length} as is` })
+
+  // The cells on the default background, then those of the navy-like shades
+  // the panel shows, most common first. Each gives a curve when enough of its
+  // cells hold icons; the mapped frame recognised best is kept, and one that
+  // recognises most of its cells ends the search.
+  let best: { img: Rgba; cells: Cells; curve: Curve; n: number; note: string } | null = null
+  for (const navy of [...(plain.items.length ? [NAVY] : []), ...navyCandidates(img, area)]) {
+    const cells = navy === NAVY ? plain : findItems(img, area, navy)
+    const { curve, matched } = fitCurve(img, cells, icons)
+    if (matched < MIN_CELLS) continue
+    const fixed = applyCurve(img, curve)
+    // The cells found again in the mapped frame, or the cells the fit was
+    // made on, whichever are recognised better.
+    const options = [findItems(fixed, area), cells].map((c) => ({ cells: c, n: recognised(fixed, c, icons) }))
+    const top = options[1].n > options[0].n ? options[1] : options[0]
+    if (best && top.n <= best.n) continue
+    const shown = [0, 32, 64, 128, 192, 255].map((v) => `${v}→${curve.map((c) => c[v]).join('/')}`).join(' ')
+    const on = navy === NAVY ? '' : `, item background ${JSON.stringify(navy)}`
+    const note = `colour fit on ${matched} cells${on}: ${shown}; ${top.n}/${top.cells.items.length} recognised mapped`
+    best = { img: fixed, cells: top.cells, curve, n: top.n, note }
+    if (top.n >= TRUSTED * top.cells.items.length) break
+  }
+  if (!best) return kept('no colour fit')
+  if (best.n <= before + Math.max(1, 0.1 * before)) return kept(best.note)
+  return { img: best.img, cells: best.cells, curve: best.curve, note: best.note }
+}

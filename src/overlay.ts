@@ -2,7 +2,8 @@
 
 import type { GameCapture, ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import { createWorker } from 'tesseract.js'
-import { analyze, locate, summarize } from './analyze'
+import { analyze, summarize } from './analyze'
+import { calibrate } from './calibrate'
 import { panelRect, stashRight } from './detect'
 import type { DigitReader } from './count'
 import iconFile from './data/icons.json'
@@ -184,11 +185,15 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     if (!got) return // PoE not focused
     const { img, frame, captured } = got
 
-    // Cells come from pixel colours alone: outline them at once while the rest runs.
-    const located = locate(img)
+    // Cells come from pixel colours alone: outline them at once while the rest
+    // runs. A frame whose colours are shifted (HDR, brightness...) is mapped back first.
+    const cal = calibrate(img, icons)
+    const tCal = performance.now()
+    const located = { boxes: cal.cells.items, cell: cal.cells.cell }
     if (!located.boxes.length) {
       message('Stash Ninja: no items found. Open a stash tab, then press the hotkey.')
-      void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log: [`no items found (${captured})`] })
+      const log = [`no items found (${captured})`, ...(cal.note ? [cal.note] : [])]
+      void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log })
       void saveFrame(ctx, img).catch((e) => ctx.log('stash ninja: frame not saved', e))
       return
     }
@@ -198,7 +203,8 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
       const [read, cfg, snap] = await Promise.all([getReader(), loadConfig(ctx), getSnapshot(ctx)])
       const tOcr = performance.now()
       const book = priceBook(snap.prices, ctx.getPoeVersion())
-      const a = await analyze(img, located, icons, book, read)
+      const a = await analyze(cal.img, located, icons, book, read)
+      if (cal.note) a.log.unshift(cal.note)
       const tEnd = performance.now()
       if (id !== run) return
       const summary = summarize(a.items)
@@ -221,7 +227,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
           (snap.updatedAt ? ` from ${new Date(snap.updatedAt).toLocaleTimeString()}` : ' (not fetched yet)') +
           `, 1 div = ${book.rates.divine?.toFixed(1) ?? '?'} ${book.base}; icons from ${(iconFile as IconFile).builtAt}`,
       )
-      a.log.push(`time: capture ${ms(t0, tCap)}, OCR start ${ms(tCap, tOcr)}, analysis ${ms(tOcr, tEnd)} (${WORKERS} workers, ${captured})`)
+      a.log.push(`time: capture ${ms(t0, tCap)}, cells ${ms(tCap, tCal)}, OCR start ${ms(tCal, tOcr)}, analysis ${ms(tOcr, tEnd)} (${WORKERS} workers, ${captured})`)
       void ctx.storage.set(STORAGE_LAST_LOG, { at: Date.now(), log: a.log })
       void saveFrame(ctx, img).catch((e) => ctx.log('stash ninja: frame not saved', e))
     } catch (e) {

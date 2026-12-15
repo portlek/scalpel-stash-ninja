@@ -43,10 +43,120 @@ export function stashRight(width: number, height: number): number {
   return Math.min(width, Math.round(r.x + r.w - 0.03 * height))
 }
 
-/** The item background colour: blue well above red and green, all dark. */
-export function isItemBg(r: number, g: number, b: number): boolean {
+/** A range of item background colours: max(r, g) at most `rg`, blue from
+ *  `b0` to `b1` and at least `gap` above max(r, g). */
+export interface Navy {
+  rg: number
+  b0: number
+  b1: number
+  gap: number
+}
+
+/** The item background with default display settings: navy around (3, 4, 28),
+ *  blue well above red and green, all dark. */
+export const NAVY: Navy = { rg: 14, b0: 18, b1: 60, gap: 14 }
+
+export function isItemBg(r: number, g: number, b: number, n: Navy = NAVY): boolean {
   const rg = Math.max(r, g)
-  return b >= 18 && b <= 60 && rg <= 14 && b - rg >= 14
+  return b >= n.b0 && b <= n.b1 && rg <= n.rg && b - rg >= n.gap
+}
+
+/** The default navy's centre: max(r, g) and blue. */
+export const NAVY_AT = { rg: 4, b: 28 }
+
+/**
+ * Item background ranges to try when the default finds nothing. HDR, a
+ * raised brightness or gamma, or a limited RGB range move the dark colours:
+ * the navy (3, 4, 28) can show as (22, 23, 45), outside the default range.
+ * The navy fills most of every item cell, so it is among the most common
+ * dark blue-grey shades in the panel, though rune icons and the greyed-out
+ * slots of special tabs can be more common: each of those shades gives a
+ * range around it, as wide as the default is around the default navy. The
+ * caller tells which one is the navy (see calibrate.ts).
+ */
+export function navyCandidates(img: Rgba, area: Box): Navy[] {
+  // Counts by (max(r, g), b) of dark pixels with blue above a grey red-green,
+  // where the picture is flat: the navy is one flat colour, rune icons and
+  // greyed-out slots are textured.
+  const RG = 64
+  const B = 128
+  const D = 2
+  const hist = new Uint32Array(RG * B)
+  const flat = (o: number, p: number) =>
+    Math.abs(img.data[o] - img.data[p]) <= 2 && Math.abs(img.data[o + 1] - img.data[p + 1]) <= 2 && Math.abs(img.data[o + 2] - img.data[p + 2]) <= 2
+  for (let y = Math.max(D, area.y); y < Math.min(img.height - D, area.y + area.h); y++) {
+    for (let x = Math.max(D, area.x); x < Math.min(img.width - D, area.x + area.w); x++) {
+      const o = (y * img.width + x) * 4
+      const r = img.data[o]
+      const g = img.data[o + 1]
+      const b = img.data[o + 2]
+      const rg = Math.max(r, g)
+      if (rg >= RG || b >= B || b - rg < 6 || Math.abs(r - g) > 10) continue
+      const row = img.width * 4 * D
+      if (flat(o, o - 4 * D) && flat(o, o + 4 * D) && flat(o, o - row) && flat(o, o + row)) hist[rg * B + b]++
+    }
+  }
+  // Counts summed over neighbourhoods (one shade spreads over a few values),
+  // and their centres.
+  const R = 3
+  const peaks: { n: number; rg: number; b: number }[] = []
+  for (let rg = 0; rg < RG; rg++) {
+    for (let b = 0; b < B; b++) {
+      let n = 0
+      let srg = 0
+      let sb = 0
+      for (let i = Math.max(0, rg - R); i <= Math.min(RG - 1, rg + R); i++) {
+        for (let j = Math.max(0, b - R); j <= Math.min(B - 1, b + R); j++) {
+          const k = hist[i * B + j]
+          n += k
+          srg += i * k
+          sb += j * k
+        }
+      }
+      if (n) peaks.push({ n, rg: srg / n, b: sb / n })
+    }
+  }
+  peaks.sort((p, q) => q.n - p.n)
+  // The strongest distinct shades, each with enough pixels for an item's
+  // background, other than the default navy (already tried).
+  const cell = CELL * img.height
+  const shades: { rg: number; b: number }[] = []
+  for (const p of peaks) {
+    if (shades.length >= 6 || p.n < 0.05 * cell * cell) break
+    if (shades.some((q) => Math.abs(q.rg - p.rg) <= 2 * R && Math.abs(q.b - p.b) <= 2 * R)) continue
+    shades.push(p)
+  }
+  return shades
+    .filter((p) => Math.abs(p.rg - NAVY_AT.rg) > 4 || Math.abs(p.b - NAVY_AT.b) > 4)
+    .map((p) => ({
+      rg: Math.round(p.rg + NAVY.rg - NAVY_AT.rg),
+      b0: Math.round(p.b + NAVY.b0 - NAVY_AT.b),
+      b1: Math.round(p.b + NAVY.b1 - NAVY_AT.b),
+      gap: Math.max(4, Math.round(p.b - p.rg - (NAVY_AT.b - NAVY_AT.rg - NAVY.gap))),
+    }))
+}
+
+/** The mean max(r, g) and blue of the item background pixels (on `navy`)
+ *  in `boxes`, or null when there are none. */
+export function navyCentre(img: Rgba, boxes: Box[], navy: Navy = NAVY): { rg: number; b: number } | null {
+  let n = 0
+  let rg = 0
+  let blue = 0
+  for (const box of boxes) {
+    for (let y = box.y; y < box.y + box.h; y++) {
+      for (let x = box.x; x < box.x + box.w; x++) {
+        const o = (y * img.width + x) * 4
+        const r = img.data[o]
+        const g = img.data[o + 1]
+        const b = img.data[o + 2]
+        if (!isItemBg(r, g, b, navy)) continue
+        n++
+        rg += Math.max(r, g)
+        blue += b
+      }
+    }
+  }
+  return n ? { rg: rg / n, b: blue / n } : null
 }
 
 interface Blob extends Box {
@@ -55,13 +165,13 @@ interface Blob extends Box {
 }
 
 /** 4-connected navy areas inside `area`. */
-export function blobs(img: Rgba, area: Box): Blob[] {
+export function blobs(img: Rgba, area: Box, navy: Navy = NAVY): Blob[] {
   const { x: ax, y: ay, w: W, h: H } = area
   const mask = new Uint8Array(W * H)
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const o = ((ay + y) * img.width + ax + x) * 4
-      if (isItemBg(img.data[o], img.data[o + 1], img.data[o + 2])) mask[y * W + x] = 1
+      if (isItemBg(img.data[o], img.data[o + 1], img.data[o + 2], navy)) mask[y * W + x] = 1
     }
   }
   const out: Blob[] = []
@@ -97,7 +207,7 @@ export function blobs(img: Rgba, area: Box): Blob[] {
 /** Whether navy shows in at least three corners of `b`. A cell's navy frames
  *  its icon, so it reaches the corners; a navy area inside an icon (the dark
  *  disc inside a rune's ring) is round and leaves them empty. */
-function framesIcon(img: Rgba, b: Box): boolean {
+function framesIcon(img: Rgba, b: Box, n: Navy): boolean {
   const k = Math.max(2, Math.round(b.w * 0.08))
   let corners = 0
   for (const [cx, cy] of [
@@ -110,7 +220,7 @@ function framesIcon(img: Rgba, b: Box): boolean {
     for (let y = cy; y < cy + k && !navy; y++) {
       for (let x = cx; x < cx + k && !navy; x++) {
         const o = (y * img.width + x) * 4
-        navy = isItemBg(img.data[o], img.data[o + 1], img.data[o + 2])
+        navy = isItemBg(img.data[o], img.data[o + 1], img.data[o + 2], n)
       }
     }
     if (navy) corners++
@@ -189,14 +299,17 @@ export interface Cells {
   items: Box[]
   /** Side of one stash cell in frame px (0 when nothing was found). */
   cell: number
+  /** The item background range used. */
+  navy: Navy
 }
 
-/** The items in the stash panel of `img` (a full game frame). */
-export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height)): Cells {
-  const all = blobs(img, area)
+/** The items in the stash panel of `img` (a full game frame), on the item
+ *  background range `navy`. */
+export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height), navy: Navy = NAVY): Cells {
+  const all = blobs(img, area, navy)
   // A cell whose navy shows as one piece: a solid-ish square.
   const minSide = Math.max(16, area.h / 40)
-  const squares = all.filter((b) => b.w >= minSide && Math.abs(b.w - b.h) <= 3 && b.n >= 0.25 * b.w * b.h && framesIcon(img, b))
+  const squares = all.filter((b) => b.w >= minSide && Math.abs(b.w - b.h) <= 3 && b.n >= 0.25 * b.w * b.h && framesIcon(img, b, navy))
   // With no such square (a tab holding one item whose icon splits its navy),
   // the cell size follows from the game height.
   const size = squares.length ? median(squares.map((b) => b.w)) : Math.round(CELL * img.height)
@@ -286,5 +399,5 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
   }
 
   items.sort((a, b) => a.y - b.y || a.x - b.x)
-  return { items, cell: size }
+  return { items, cell: size, navy }
 }

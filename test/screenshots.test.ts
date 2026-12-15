@@ -11,6 +11,7 @@ import sharp from 'sharp'
 import { createWorker, type Worker } from 'tesseract.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { analyze, type Analysis, locate, summarize } from '../src/analyze'
+import { applyCurve, calibrate } from '../src/calibrate'
 import type { DigitReader } from '../src/count'
 import { stashRight } from '../src/detect'
 import iconFile from '../src/data/icons.json'
@@ -312,4 +313,45 @@ describe('rune tab, live capture of the second page', () => {
     expect(named.get('231,686')).toBe('4x Rune of Acrobatics / Rune of Liberation')
     expect(a.items.filter((i) => i.status === 'unknown').length).toBe(0)
   }, 120_000)
+})
+
+/** A colour shift like HDR or a raised brightness: black lifted to `black`,
+ *  white lowered to `white`, gamma `gamma` (as the issue #1 capture showed:
+ *  navy (3, 4, 28) as about (20, 22, 45)). */
+function shift(img: Rgba, black: number, white: number, gamma: number): Rgba {
+  const lut = Uint8Array.from({ length: 256 }, (_, v) => Math.round(black + (white - black) * (v / 255) ** gamma))
+  return applyCurve(img, [lut, lut, lut])
+}
+
+describe('colours shifted (HDR, brightness, limited RGB range)', () => {
+  const SHIFTS = [
+    [17, 224, 0.89],
+    [16, 235, 1],
+  ] as const
+  for (const name of ['regular-tab-live', 'essence-tab', 'runes-tab-live-3']) {
+    it(`reads ${name} as with the default colours`, async () => {
+      const img = await load(name)
+      // As the game draws it: taken as it is.
+      const plain = calibrate(img, icons)
+      expect(plain.curve).toBeNull()
+      expect(plain.img).toBe(img)
+      const base = await analyze(img, { boxes: plain.cells.items, cell: plain.cells.cell }, icons, book, read)
+      const want = base.items.filter((i) => i.status !== 'unknown')
+      for (const [black, white, gamma] of SHIFTS) {
+        const cal = calibrate(shift(img, black, white, gamma), icons)
+        expect(cal.curve).not.toBeNull()
+        const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, icons, book, read)
+        for (const w of want) {
+          // The same slot: boxes of gold-framed slots can differ in where their edges fall.
+          const centre = (b: typeof w.box) => [b.x + b.w / 2, b.y + b.h / 2]
+          const [wx, wy] = centre(w.box)
+          const got = a.items.find((i) => {
+            const [x, y] = centre(i.box)
+            return Math.abs(x - wx) <= a.cell / 3 && Math.abs(y - wy) <= a.cell / 3
+          })
+          expect(got && `${got.count}x ${got.names.join(' / ')}`, `${black}/${white}/${gamma} at ${w.box.x},${w.box.y}`).toBe(`${w.count}x ${w.names.join(' / ')}`)
+        }
+      }
+    }, 240_000)
+  }
 })

@@ -1,6 +1,7 @@
 import type { PriceEntry } from '@scalpelpoe/plugin-sdk'
 import { describe, expect, it } from 'vitest'
 import { type StashItem, summarize } from '../src/analyze'
+import { fitChannel, shiftedDistance } from '../src/calibrate'
 import { parseCount, parseDigit } from '../src/count'
 import { isItemBg, panelRect } from '../src/detect'
 import iconFile from '../src/data/icons.json'
@@ -158,5 +159,26 @@ describe('settings', () => {
       showUnknown: true,
       showSummary: false,
     })
+  })
+})
+
+describe('colour calibration', () => {
+  it('fits the curve back from a shifted channel', () => {
+    // Reference values and the same values lifted the way HDR capture lifts them.
+    const forward = (v: number) => Math.round(17 + 207 * (v / 255) ** 0.89)
+    const pairs: [number, number][] = []
+    for (let i = 0; i < 4000; i++) {
+      const ref = (i * 37) % 230
+      pairs.push([forward(ref), ref])
+    }
+    const lut = fitChannel(pairs)
+    for (const ref of [3, 28, 64, 128, 200]) expect(Math.abs(lut[forward(ref)] - ref)).toBeLessThanOrEqual(2)
+  })
+
+  it('compares icons regardless of a per-channel scale and offset', () => {
+    const icon = fromBase64((iconFile as IconFile).groups[0].sig)
+    const lifted = icon.map((v) => Math.round(20 + 0.8 * v))
+    expect(shiftedDistance(lifted, icon)).toBeLessThan(1)
+    expect(distance(lifted, icon)).toBeGreaterThan(5)
   })
 })
