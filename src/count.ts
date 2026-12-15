@@ -39,8 +39,12 @@ export interface Glyphs {
 }
 
 /** White blobs in the corner of `box` that look like digits, left to right.
- *  `weak`: grow strokes into dimmer pixels too (see INK_WEAK). */
-export function findGlyphs(img: Rgba, box: Box, weak = false): Glyphs {
+ *  `weak`: grow strokes into dimmer pixels too (see INK_WEAK). `white`: the
+ *  frame's brightest value (see readCount); the brightness thresholds scale
+ *  with it. */
+export function findGlyphs(img: Rgba, box: Box, weak = false, white = 255): Glyphs {
+  const ink = (INK * white) / 255
+  const inkWeak = (INK_WEAK * white) / 255
   const cw = Math.max(1, Math.round(box.w * AREA.w))
   const ch = Math.max(1, Math.round(box.h * AREA.h))
   const at = (x: number, y: number) => {
@@ -50,13 +54,17 @@ export function findGlyphs(img: Rgba, box: Box, weak = false): Glyphs {
     const o = (sy * img.width + sx) * 4
     return [img.data[o], img.data[o + 1], img.data[o + 2]]
   }
+  const isOutline = (x: number, y: number) => {
+    const p = at(x, y)
+    return !!p && Math.max(p[0], p[1], p[2]) < OUTLINE
+  }
   const mask = new Uint8Array(cw * ch)
   for (let y = 0; y < ch; y++) {
     for (let x = 0; x < cw; x++) {
       const p = at(x, y)
       const m = p ? Math.min(p[0], p[1], p[2]) : 0
-      if (m >= INK) mask[y * cw + x] = 1
-      else if (weak && m >= INK_WEAK) mask[y * cw + x] = 3
+      if (m >= ink) mask[y * cw + x] = 1
+      else if (weak && m >= inkWeak) mask[y * cw + x] = 3
     }
   }
   const bright = mask.slice()
@@ -81,6 +89,8 @@ export function findGlyphs(img: Rgba, box: Box, weak = false): Glyphs {
       g.y0 = Math.min(g.y0, y)
       g.y1 = Math.max(g.y1, y)
       // 8-connected: anti-aliasing can leave diagonal-only joins in a stroke.
+      // Not across the outline, though: a diagonal step between two outline
+      // pixels leaves the digit (in HDR the icon next to it is as white).
       for (let dy = -1; dy <= 1; dy++) {
         for (let dx = -1; dx <= 1; dx++) {
           if (!dx && !dy) continue
@@ -89,6 +99,7 @@ export function findGlyphs(img: Rgba, box: Box, weak = false): Glyphs {
           if (nx < 0 || ny < 0 || nx >= cw || ny >= ch) continue
           const q = ny * cw + nx
           if (mask[q] === 1 || mask[q] === 3) {
+            if (dx && dy && isOutline(x + dx, y) && isOutline(x, y + dy)) continue
             mask[q] = 2
             stack.push(q)
           } else if (mask[q] === 0 && Math.abs(dx) + Math.abs(dy) === 1) {
@@ -110,13 +121,17 @@ export function findGlyphs(img: Rgba, box: Box, weak = false): Glyphs {
     glyphs.push(g)
   }
   glyphs.sort((a, b) => a.x0 - b.x0)
-  // The number starts at the left edge; its digits follow with small gaps.
+  // The number starts at the left edge; its digits follow with small gaps,
+  // their tops lined up with the first one's: an edge of the icon beside
+  // them, outlined and white as they are in HDR, is not. (Bottoms can differ:
+  // a digit's foot can run into the icon below it.)
   const run: Glyph[] = []
+  const level = Math.max(2, 0.06 * box.h)
   for (const g of glyphs) {
     if (!run.length) {
       if (g.x0 > 0.25 * box.w) break
       run.push(g)
-    } else if (g.x0 - run[run.length - 1].x1 <= 0.09 * box.w) run.push(g)
+    } else if (g.x0 - run[run.length - 1].x1 <= 0.09 * box.w && Math.abs(g.y0 - run[0].y0) <= level) run.push(g)
     else break
   }
   return { glyphs: run, cw }
@@ -175,13 +190,14 @@ export function parseCount(text: string): number | null {
   return n > 0 && n < 100000 ? n : null
 }
 
-/** The digit shapes of `box`: of the two passes (bright pixels only, and
- *  dimmer ones joined to them), the one that finds more shapes. A digit
- *  that falls apart at the bright pixels alone is lost or too small; on a
- *  tie the bright pass is kept, where a digit cannot take in the icon. */
-export function digitShapes(img: Rgba, box: Box): Glyphs {
-  const strong = findGlyphs(img, box)
-  const weak = findGlyphs(img, box, true)
+/** The digit shapes of `box` (`white` as in readCount): of the two passes
+ *  (bright pixels only, and dimmer ones joined to them), the one that finds
+ *  more shapes. A digit that falls apart at the bright pixels alone is lost
+ *  or too small; on a tie the bright pass is kept, where a digit cannot take
+ *  in the icon. */
+export function digitShapes(img: Rgba, box: Box, white = 255): Glyphs {
+  const strong = findGlyphs(img, box, false, white)
+  const weak = findGlyphs(img, box, true, white)
   return weak.glyphs.length > strong.glyphs.length ? weak : strong
 }
 
@@ -194,9 +210,12 @@ export function parseDigit(text: string): number | null {
 /** Stack size of the item in `box`: 1 when the cell shows no number. Each
  *  digit is its own shape, so a reading with as many digits as shapes is
  *  trusted; otherwise the next margin is tried, then each digit on its own
- *  (tesseract reads some repeated digits, "11", as one). */
-export async function readCount(img: Rgba, box: Box, read: DigitReader): Promise<number> {
-  const found = digitShapes(img, box)
+ *  (tesseract reads some repeated digits, "11", as one). `white` is the
+ *  brightest value `img` can hold: below 255 in an HDR frame mapped back from
+ *  its clipping (see Calibration.white), where the white digits come out as
+ *  dim as that and their anti-aliased edges dimmer still. */
+export async function readCount(img: Rgba, box: Box, read: DigitReader, white = 255): Promise<number> {
+  const found = digitShapes(img, box, white)
   if (!found.glyphs.length) return 1
   let fallback: number | null = null
   for (const margin of MARGINS) {

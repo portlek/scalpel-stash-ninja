@@ -384,8 +384,13 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
     const cy = snap(g.y, g.h, ys, stepY, size)
     let cell: Box | null = null
     if (cx !== null && cy !== null) {
+      // A group spanning a whole cell's height shows where the cell is: a
+      // row extrapolated with another tab section's pitch can be several
+      // pixels off it, and a box reaching above the cell puts its stack size
+      // too low to be read. (Not across: gold-framed slots are wider than
+      // their navy, and the lattice places them.)
       const x = Math.round(cx)
-      const y = Math.round(cy)
+      const y = !ys.includes(cy) && Math.abs(g.h - size) <= 3 && Math.abs(cy - g.y) > 3 ? g.y : Math.round(cy)
       cell = { x, y, w: Math.max(size, g.x + g.w - x), h: Math.max(size, g.y + g.h - y) }
     }
     else if (g.w >= 0.75 * size && g.h >= 0.75 * size) {

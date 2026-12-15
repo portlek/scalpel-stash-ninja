@@ -28,13 +28,13 @@ const book = priceBook(entries, 2)
 /** The screenshots are crops of the top-left of a 2560x1440 game window. */
 const FRAME = { width: 2560, height: 1440 }
 
-async function load(name: string): Promise<Rgba> {
+async function load(name: string, frame = FRAME): Promise<Rgba> {
   const { data, info } = await sharp(`testdata/${name}.png`).ensureAlpha().raw().toBuffer({ resolveWithObject: true })
-  const out = new Uint8ClampedArray(FRAME.width * FRAME.height * 4)
+  const out = new Uint8ClampedArray(frame.width * frame.height * 4)
   for (let y = 0; y < info.height; y++) {
-    out.set(data.subarray(y * info.width * 4, (y + 1) * info.width * 4), y * FRAME.width * 4)
+    out.set(data.subarray(y * info.width * 4, (y + 1) * info.width * 4), y * frame.width * 4)
   }
-  return { ...FRAME, data: out }
+  return { ...frame, data: out }
 }
 
 let workers: Worker[] = []
@@ -368,7 +368,7 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
       for (const [label, shifted, countsOff] of SHIFTS) {
         const cal = calibrate(shifted(img), icons)
         expect(cal.curve).not.toBeNull()
-        const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read)
+        const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white)
         const got = atSlots(a, want)
         const wanted = described(want)
         expect(got.map(nameOf), label).toEqual(wanted.map(nameOf))
@@ -384,9 +384,64 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
     const base = await analyze(img, locate(img), icons, book, read)
     const want = base.items.filter((i) => i.status !== 'unknown')
     const cal = calibrate(clip(img, 6), icons)
-    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read)
-    // The items, by name. Not their stack sizes: at this much clipping the
-    // bright parts of some icons clip too and join the digits over them.
-    expect(atSlots(a, want).map(nameOf)).toEqual(described(want).map(nameOf))
+    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white)
+    const got = atSlots(a, want)
+    const wanted = described(want)
+    expect(got.map(nameOf)).toEqual(wanted.map(nameOf))
+    // At this much clipping the anti-aliased edges of the digits clip too:
+    // bolder digits, a few of which tesseract takes for others (0 as 6).
+    const off = got.filter((g, i) => g !== wanted[i])
+    expect(off.length, off.join(', ')).toBeLessThanOrEqual(2)
+  }, 240_000)
+
+  it('reads the HDR capture of issue #1', async () => {
+    // The stash area of a real 3440x1440 HDR capture (the plugin's "Last
+    // capture"): navy about (24, 26, 74), every bright colour clipped, and
+    // stack sizes as white as the icons behind them.
+    const img = await load('currency-tab-hdr', { width: 3440, height: 1440 })
+    const cal = calibrate(img, icons)
+    expect(cal.white).toBeLessThan(220)
+    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white)
+    const named = byPlace(a)
+    const want: [string, string][] = [
+      ['50,205', '50x Orb of Transmutation'],
+      ['132,205', '30x Greater Orb of Transmutation'],
+      ['320,205', '26x Orb of Alchemy'],
+      ['500,205', '2x Orb of Annulment'],
+      ['608,205', "34x Lesser Jeweller's Orb"],
+      ['690,206', "10x Greater Jeweller's Orb"],
+      ['50,295', '40x Orb of Augmentation'],
+      ['132,295', '61x Greater Orb of Augmentation'],
+      ['212,295', '2x Perfect Orb of Augmentation'],
+      ['320,295', '5x Orb of Chance'],
+      ['501,296', '30x Divine Orb'],
+      ['770,295', "31x Artificer's Orb"],
+      ['50,385', '100x Regal Orb'],
+      ['132,386', '6x Greater Regal Orb'],
+      ['590,412', "5x Arcanist's Etcher"],
+      ['680,412', "31x Armourer's Scrap"],
+      ['770,412', "63x Blacksmith's Whetstone"],
+      ['50,475', '143x Exalted Orb'],
+      ['132,475', '9x Greater Exalted Orb'],
+      // An extrapolated row, 9 px above these two cells, put their digits
+      // too low in the box.
+      ['680,503', "5x Glassblower's Bauble"],
+      ['770,503', "21x Gemcutter's Prism"],
+      ['50,565', '92x Chaos Orb'],
+      ['132,566', '11x Greater Chaos Orb'],
+      ['770,619', '107x Scroll of Wisdom'],
+      ['275,736', '1x Transmutation Shard'],
+      ['365,736', '3x Regal Shard'],
+      ['455,736', '6x Chance Shard'],
+      ['545,736', "1x Artificer's Shard"],
+      ['167,835', '1x Crimson Copper'],
+      ['248,835', '1x Crimson Silver'],
+      ['329,835', '1x Crimson Leather'],
+      ['572,835', '1x Scarlet Hide'],
+    ]
+    expect(want.map(([at]) => named.get(at))).toEqual(want.map(([, item]) => item))
+    // Its 8 reads as 3: bolder than in a frame without HDR.
+    expect(nameOf(named.get('491,835'))).toBe('Crimson Iron')
+    expect(a.items.filter((i) => i.status === 'unknown').length).toBe(1) // the belt
   }, 240_000)
 })

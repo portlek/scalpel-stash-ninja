@@ -339,6 +339,10 @@ export interface Calibration {
   icons: IconGroup[]
   /** What was found, for the debug log (empty when the frame was trusted). */
   note: string
+  /** The brightest value `img` holds in its dimmest channel: 255, or less
+   *  where `curve` maps a clipped frame's white (the stack sizes' white)
+   *  to where the clipping starts. */
+  white: number
 }
 
 /**
@@ -358,10 +362,10 @@ export function calibrate(img: Rgba, icons: IconGroup[], area: Box = panelRect(i
   const plain = findItems(img, area)
   const centre = navyCentre(img, plain.items)
   if (centre && Math.abs(centre.rg - NAVY_AT.rg) <= TRUE_NAVY && Math.abs(centre.b - NAVY_AT.b) <= TRUE_NAVY) {
-    return { img, cells: plain, curve: null, icons, note: '' }
+    return { img, cells: plain, curve: null, icons, note: '', white: 255 }
   }
   const before = plain.items.length ? recognised(img, plain, icons) : 0
-  const kept = (note: string): Calibration => ({ img, cells: plain, curve: null, icons, note: `${note}; recognised ${before}/${plain.items.length} as is` })
+  const kept = (note: string): Calibration => ({ img, cells: plain, curve: null, icons, note: `${note}; recognised ${before}/${plain.items.length} as is`, white: 255 })
 
   // The cells on the default background, then those of the navy-like shades
   // the panel shows, most common first. Each gives a curve when enough of its
@@ -393,7 +397,7 @@ export function calibrate(img: Rgba, icons: IconGroup[], area: Box = panelRect(i
   }
   if (!best) return kept(`no colour fit (${tried.length ? tried.join('; ') : 'no item background candidates'}; panel ${panelColours(img, area)})`)
   if (best.n <= before + Math.max(1, 0.1 * before)) return kept(best.note)
-  return { img: best.img, cells: best.cells, curve: best.curve, icons: best.icons, note: best.note }
+  return { img: best.img, cells: best.cells, curve: best.curve, icons: best.icons, note: best.note, white: Math.min(255, ...best.curve.map((c) => c[255])) }
 }
 
 /** The panel's most common colours (rounded to 8), for the log: what the

@@ -55,6 +55,8 @@ export async function analyze(
   icons: IconGroup[],
   book: PriceBook,
   read: DigitReader,
+  /** The brightest value `img` holds (Calibration.white). */
+  white = 255,
 ): Promise<Analysis> {
   const { boxes, cell } = located
   const log: string[] = [`${boxes.length} items, cell ${cell} px`]
@@ -63,7 +65,7 @@ export async function analyze(
       const id = identify(img, box, cell, icons)
       const base = { box, best: id.best, second: id.second, apart: id.apart, nearest: id.nearest.names.join(' / ') }
       if (!id.group) return { ...base, status: 'unknown', names: [], count: 1, each: null, total: null }
-      const count = await readCount(img, box, read)
+      const count = await readCount(img, box, read, white)
       // Greater and Perfect currency share the base icon: the tier mark tells them apart.
       const names = byTier(id.group.names, id.group.names.length > 1 ? tierMarks(img, id.at) : 0)
       const values = names.map((n) => book.value(n)).filter((v): v is number => v !== null)
