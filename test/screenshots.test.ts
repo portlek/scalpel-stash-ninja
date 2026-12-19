@@ -271,6 +271,24 @@ describe('currency tab, live capture', () => {
     expect(named.get('248,882')).toBe('3x Scarlet Hide')
     expect(a.items.filter((i) => i.status === 'unknown').length).toBe(0)
   }, 120_000)
+
+  it('keeps a piece of a cell from becoming a cell of its own', async () => {
+    // The Perfect Regal Orb's icon splits its navy in three; the piece beside
+    // the tier mark lies in the row of the section on the right too, and was
+    // taken for a second cell half over the orb's.
+    const { a } = await run('currency-tab-live-2')
+    const named = byPlace(a)
+    expect(named.get('132,433')).toBe('59x Greater Regal Orb')
+    expect(named.get('204,433')).toBe('5x Perfect Regal Orb')
+    const boxes = a.items.map((i) => i.box)
+    const overlapping = boxes.flatMap((p, i) =>
+      boxes
+        .slice(i + 1)
+        .filter((q) => Math.min(p.x + p.w, q.x + q.w) - Math.max(p.x, q.x) > 10 && Math.min(p.y + p.h, q.y + q.h) - Math.max(p.y, q.y) > 10)
+        .map((q) => `${p.x},${p.y} and ${q.x},${q.y}`),
+    )
+    expect(overlapping).toEqual([])
+  }, 120_000)
 })
 
 describe('regular tab, live capture', () => {

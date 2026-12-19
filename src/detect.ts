@@ -382,7 +382,13 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
     }
     groups.push(...inRow)
   }
+  // Largest first: a small piece can fall in the row of a tab section beside
+  // its cell (rows of sections side by side overlap), so it forms a group of
+  // its own; once its cell is placed, a group inside that cell is one of its
+  // pieces, not another cell half over it.
+  groups.sort((a, b) => b.w * b.h - a.w * a.h)
   for (const g of groups) {
+    if (items.some((it) => contains(it, g))) continue
     const cx = snap(g.x, g.w, xs, stepX, size)
     const cy = snap(g.y, g.h, ys, stepY, size)
     let cell: Box | null = null
