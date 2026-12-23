@@ -319,7 +319,7 @@ export function applyCurve(img: Rgba, curve: Curve): Rgba {
 }
 
 /** Cells of `cells` whose icon is recognised in `img`. */
-function recognised(img: Rgba, cells: Cells, icons: IconGroup[]): number {
+export function recognised(img: Rgba, cells: Cells, icons: IconGroup[]): number {
   return cells.items.filter((box) => identify(img, box, cells.cell, icons).group).length
 }
 
@@ -327,16 +327,30 @@ function recognised(img: Rgba, cells: Cells, icons: IconGroup[]): number {
  *  navy's (in max(r, g) and in blue) has its colours as the game draws them. */
 const TRUE_NAVY = 5
 /** A mapped frame that recognises this share of its cells ends the search. */
-const TRUSTED = 0.8
+export const TRUSTED = 0.8
+
+/** Whether `cells` show the item background as the game draws it. */
+export function trueColours(img: Rgba, cells: Cells): boolean {
+  const centre = navyCentre(img, cells.items)
+  return !!centre && Math.abs(centre.rg - NAVY_AT.rg) <= TRUE_NAVY && Math.abs(centre.b - NAVY_AT.b) <= TRUE_NAVY
+}
+
+/** Finds the item cells of a frame on an item background range. */
+export type Find = (img: Rgba, navy?: Navy) => Cells
+
+/** `img` taken as the game draws it. */
+export function asDrawn(img: Rgba, icons: IconGroup[], cells: Cells): Calibration {
+  return { img, picture: img, cells, curve: null, icons, note: '', white: 255 }
+}
 
 /** `img` read as an HDR frame (see hdr.ts), by the gain that recognises most
  *  of its cells; null when none recognises any. */
-function calibrateHdr(img: Rgba, icons: IconGroup[], area: Box): (Calibration & { n: number }) | null {
+function calibrateHdr(img: Rgba, icons: IconGroup[], area: Box, find: Find): (Calibration & { n: number }) | null {
   let best: (Calibration & { n: number }) | null = null
   for (const gain of gainCandidates(img, area)) {
     const back = undoGain(gain)
     const mapped = applyCurve(img, [back, back, back])
-    const cells = findItems(mapped, area)
+    const cells = find(mapped)
     const seen = iconsThroughGain(icons, gain)
     const n = recognised(img, cells, seen)
     if (!n || (best && n <= best.n)) continue
@@ -378,15 +392,18 @@ export interface Calibration {
  * site's pictures. The cells to read in the mapped frame are found again in
  * it, or are the cells the fit was made on, whichever is recognised better: a
  * curve a few values off at the dark end can join neighbouring cells on the
- * default background.
+ * default background. `area` is where the cells are (the stash panel), and
+ * `find` finds them.
  */
-export function calibrate(img: Rgba, icons: IconGroup[], area: Box = panelRect(img.width, img.height)): Calibration {
-  const plain = findItems(img, area)
-  const centre = navyCentre(img, plain.items)
-  if (centre && Math.abs(centre.rg - NAVY_AT.rg) <= TRUE_NAVY && Math.abs(centre.b - NAVY_AT.b) <= TRUE_NAVY) {
-    return { img, picture: img, cells: plain, curve: null, icons, note: '', white: 255 }
-  }
-  const hdr = calibrateHdr(img, icons, area)
+export function calibrate(
+  img: Rgba,
+  icons: IconGroup[],
+  area: Box = panelRect(img.width, img.height),
+  find: Find = (frame, navy) => findItems(frame, area, navy),
+): Calibration {
+  const plain = find(img)
+  if (trueColours(img, plain)) return asDrawn(img, icons, plain)
+  const hdr = calibrateHdr(img, icons, area, find)
   if (hdr && hdr.n >= TRUSTED * hdr.cells.items.length) return hdr
   const before = plain.items.length ? recognised(img, plain, icons) : 0
   const kept = (note: string): Calibration => ({ img, picture: img, cells: plain, curve: null, icons, note: `${note}; recognised ${before}/${plain.items.length} as is`, white: 255 })
@@ -399,7 +416,7 @@ export function calibrate(img: Rgba, icons: IconGroup[], area: Box = panelRect(i
   // What each item background tried gave, for the log when nothing fits.
   const tried: string[] = []
   for (const navy of [...(plain.items.length ? [NAVY] : []), ...navyCandidates(img, area)]) {
-    const cells = navy === NAVY ? plain : findItems(img, area, navy)
+    const cells = navy === NAVY ? plain : find(img, navy)
     const fit = fitCurve(img, cells, icons)
     const { curve, matched } = fit
     tried.push(`${navy === NAVY ? 'default' : `rg≤${navy.rg} b ${navy.b0}-${navy.b1}`}: ${matched}/${cells.items.length} cells matched`)
@@ -408,7 +425,7 @@ export function calibrate(img: Rgba, icons: IconGroup[], area: Box = panelRect(i
     const seen = iconsAsSeen(icons, fit)
     // The cells found again in the mapped frame, or the cells the fit was
     // made on, whichever are recognised better.
-    const options = [findItems(fixed, area), cells].map((c) => ({ cells: c, n: recognised(fixed, c, seen) }))
+    const options = [find(fixed), cells].map((c) => ({ cells: c, n: recognised(fixed, c, seen) }))
     const top = options[1].n > options[0].n ? options[1] : options[0]
     // A curve that recognises nothing (a few cells fitted badly) is no answer.
     if (!top.n || (best && top.n <= best.n)) continue

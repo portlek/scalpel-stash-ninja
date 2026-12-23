@@ -5,8 +5,9 @@ export const STORAGE_CURRENCY = 'currency'
 export const STORAGE_MIN_LABEL = 'minLabel'
 export const STORAGE_SHOW_UNKNOWN = 'showUnknown'
 export const STORAGE_SHOW_SUMMARY = 'showSummary'
+export const STORAGE_INVENTORY = 'inventory'
 export const STORAGE_LAST_LOG = 'lastLog'
-/** Developer mode: the stash area of the last capture. */
+/** Developer mode: the stash and inventory areas of the last capture. */
 export const STORAGE_LAST_FRAME = 'lastFrame'
 
 export interface Config {
@@ -18,16 +19,19 @@ export interface Config {
   showUnknown: boolean
   /** The tab total and most valuable stacks, beside the stash. */
   showSummary: boolean
+  /** Price the inventory too, with its own total. */
+  inventory: boolean
 }
 
-export const DEFAULT_CONFIG: Config = { currency: 'auto', minLabel: 0, showUnknown: false, showSummary: true }
+export const DEFAULT_CONFIG: Config = { currency: 'auto', minLabel: 0, showUnknown: false, showSummary: true, inventory: true }
 
 export interface LastLog {
   at: number
   log: string[]
 }
 
-/** The stash area of the last capture, as the plugin saw it (developer mode). */
+/** The stash and inventory areas of the last capture, as the plugin saw them
+ *  (developer mode). */
 export interface LastFrame {
   at: number
   /** The whole captured frame's size. */
@@ -41,13 +45,14 @@ export interface LastFrame {
 /** The stored settings; missing or invalid values fall back to the defaults. */
 export async function loadConfig(ctx: ScalpelPluginContext): Promise<Config> {
   const get = (key: string) => ctx.storage.get<unknown>(key).catch(() => null)
-  const [currency, minLabel, showUnknown, showSummary] = await Promise.all([
+  const [currency, minLabel, showUnknown, showSummary, inventory] = await Promise.all([
     get(STORAGE_CURRENCY),
     get(STORAGE_MIN_LABEL),
     get(STORAGE_SHOW_UNKNOWN),
     get(STORAGE_SHOW_SUMMARY),
+    get(STORAGE_INVENTORY),
   ])
-  return cleanConfig({ currency, minLabel, showUnknown, showSummary })
+  return cleanConfig({ currency, minLabel, showUnknown, showSummary, inventory })
 }
 
 export function cleanConfig(raw: Partial<Record<keyof Config, unknown>>): Config {
@@ -58,5 +63,6 @@ export function cleanConfig(raw: Partial<Record<keyof Config, unknown>>): Config
       typeof raw.minLabel === 'number' && Number.isFinite(raw.minLabel) && raw.minLabel >= 0 ? raw.minLabel : DEFAULT_CONFIG.minLabel,
     showUnknown: bool(raw.showUnknown, DEFAULT_CONFIG.showUnknown),
     showSummary: bool(raw.showSummary, DEFAULT_CONFIG.showSummary),
+    inventory: bool(raw.inventory, DEFAULT_CONFIG.inventory),
   }
 }
