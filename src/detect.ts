@@ -228,6 +228,40 @@ function framesIcon(img: Rgba, b: Box, n: Navy): boolean {
   return corners >= 3
 }
 
+/** An item background with some of its slot's tint in it: a gold-framed slot
+ *  can lift the red of the navy (5, 6, 28) to (20, 11, 30). */
+function tintedNavy(n: Navy): Navy {
+  return { ...n, rg: n.rg + 8, gap: Math.max(4, n.gap - 6) }
+}
+
+/** How much of the corners of `b` is item background, give or take a slot's
+ *  tint (0 to 1), or 0 when one of the four is mostly something else. A slot's
+ *  background can end a few pixels short of the cell: a third of each corner
+ *  is enough, with some of it untinted (the dimmed icons of empty slots reach
+ *  the tinted range, too). */
+function navyCorners(img: Rgba, b: Box, n: Navy): number {
+  if (b.x < 0 || b.y < 0 || b.x + b.w > img.width || b.y + b.h > img.height) return 0
+  const tinted = tintedNavy(n)
+  const k = Math.max(2, Math.round(b.w * 0.15))
+  let sum = 0
+  for (const cx of [b.x, b.x + b.w - k]) {
+    for (const cy of [b.y, b.y + b.h - k]) {
+      let navy = 0
+      let some = 0
+      for (let y = cy; y < cy + k; y++) {
+        for (let x = cx; x < cx + k; x++) {
+          const o = (y * img.width + x) * 4
+          if (isItemBg(img.data[o], img.data[o + 1], img.data[o + 2], n)) some++
+          if (isItemBg(img.data[o], img.data[o + 1], img.data[o + 2], tinted)) navy++
+        }
+      }
+      if (navy < 0.33 * k * k || some < 0.1 * k * k) return 0
+      sum += navy
+    }
+  }
+  return sum / (4 * k * k)
+}
+
 function median(v: number[]): number {
   const s = [...v].sort((a, b) => a - b)
   return s[Math.floor(s.length / 2)]
@@ -397,9 +431,11 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
       // row extrapolated with another tab section's pitch can be several
       // pixels off it, and a box reaching above the cell puts its stack size
       // too low to be read. (Not across: gold-framed slots are wider than
-      // their navy, and the lattice places them.)
+      // their navy, and the lattice places them.) So does a group reaching
+      // out of the bottom of the extrapolated cell.
       const x = Math.round(cx)
-      const y = !ys.includes(cy) && Math.abs(g.h - size) <= 3 && Math.abs(cy - g.y) > 3 ? g.y : Math.round(cy)
+      const shows = Math.abs(g.h - size) <= 3 || g.y + g.h > cy + size + 3
+      const y = !ys.includes(cy) && shows && Math.abs(cy - g.y) > 3 ? g.y : Math.round(cy)
       cell = { x, y, w: Math.max(size, g.x + g.w - x), h: Math.max(size, g.y + g.h - y) }
     }
     else if (g.w >= 0.75 * size && g.h >= 0.75 * size) {
@@ -410,6 +446,31 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
       cell = { x, y, w: size, h: size }
     }
     if (cell && !items.some((it) => overlap(it, cell) > 0.5)) items.push(cell)
+  }
+
+  // A gold-framed slot's tint can take most of the navy out of the range, and
+  // a glowing icon covers the rest but for scraps in the corners, each too
+  // small to start a group: a scrap is a corner of a cell when all four
+  // corners of that cell are navy, give or take the tint.
+  const slots: { box: Box; share: number }[] = []
+  for (const b of all) {
+    if (b.n < 0.005 * size * size || b.w > size + 3 || b.h > size + 3 || items.some((it) => contains(it, b))) continue
+    for (const x of [b.x, b.x + b.w - size]) {
+      for (const y of [b.y, b.y + b.h - size]) {
+        const box = { x, y, w: size, h: size }
+        const share = navyCorners(img, box, navy)
+        if (share) slots.push({ box, share })
+      }
+    }
+  }
+  // Each scrap places the cell a few pixels differently (a gold-framed slot is
+  // a little larger than its icon): the middle of the best fits.
+  slots.sort((a, b) => b.share - a.share)
+  for (const { box, share } of slots) {
+    if (items.some((it) => overlap(it, box) > 0.1)) continue
+    const same = slots.filter((s) => s.share === share && overlap(s.box, box) > 0.5).map((s) => s.box)
+    const mean = (v: number[]) => Math.round(v.reduce((a, b) => a + b, 0) / v.length)
+    items.push({ ...box, x: mean(same.map((s) => s.x)), y: mean(same.map((s) => s.y)) })
   }
 
   items.sort((a, b) => a.y - b.y || a.x - b.x)

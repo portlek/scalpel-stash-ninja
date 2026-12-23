@@ -70,7 +70,7 @@ async function run(name: string): Promise<{ img: Rgba; a: Analysis }> {
   const img = await load(name)
   const a = await analyze(img, locate(img), icons, book, read, 255, templates)
   const summary = summarize(a.items)
-  const svg = renderPrices(a.items, summary, a.cell, img.width, img.height, roughMeasure, {
+  const svg = renderPrices([{ panel: 'stash', items: a.items, summary, cell: a.cell }], img.width, img.height, roughMeasure, {
     book,
     currency: 'auto',
     minLabel: 0,

@@ -1,7 +1,8 @@
-/** Drawing the prices over the stash as one SVG in frame pixels. */
+/** Drawing the prices over the stash and the inventory as one SVG in frame pixels. */
 
 import type { Box } from './detect'
-import type { StashItem, Summary } from './analyze'
+import type { ItemTotal, StashItem, Summary } from './analyze'
+import { gridRect } from './inventory'
 import { type Currency, formatValue, type PriceBook } from './prices'
 
 export const COLOR = {
@@ -39,11 +40,11 @@ function svg(width: number, height: number, parts: string[]): string {
 }
 
 /** Thin outlines on the cells found, while their prices are being read. */
-export function renderPending(boxes: Box[], width: number, height: number, caption: string): string {
-  const parts = boxes.map(
+export function renderPending(panels: Box[][], width: number, height: number, caption: string): string {
+  const parts = panels.flat().map(
     (b) => `<rect x="${b.x + 1}" y="${b.y + 1}" width="${b.w - 2}" height="${b.h - 2}" fill="none" stroke="${COLOR.pending}" stroke-width="2" stroke-dasharray="4 3"/>`,
   )
-  if (boxes.length) {
+  for (const boxes of panels) {
     const size = Math.max(11, Math.round(height * 0.014))
     const top = Math.min(...boxes.map((b) => b.y))
     const left = Math.min(...boxes.map((b) => b.x))
@@ -72,16 +73,31 @@ export interface RenderOptions {
   panelRight: number
 }
 
-/** A label at the bottom of every priced cell, and the summary beside the stash. */
+/** The items of one open panel. */
+export interface Section {
+  panel: 'stash' | 'inventory'
+  items: StashItem[]
+  summary: Summary
+  /** Side of one of its cells in frame px. */
+  cell: number
+}
+
+/** A label at the bottom of every priced cell, and the summary beside the
+ *  stash, with a total for each panel. */
 export function renderPrices(
-  items: StashItem[],
-  summary: Summary,
-  cell: number,
+  sections: Section[],
   width: number,
   height: number,
   measure: Measure,
   opt: RenderOptions,
 ): string {
+  const parts = sections.flatMap((s) => renderLabels(s, measure, opt))
+  const shown = sections.filter((s) => s.items.length)
+  if (opt.showSummary && shown.length) parts.push(renderSummary(shown, width, height, measure, opt))
+  return svg(width, height, parts)
+}
+
+function renderLabels({ items, cell }: Section, measure: Measure, opt: RenderOptions): string[] {
   const parts: string[] = []
   const size = Math.max(10, Math.round(cell * 0.24))
   const divine = opt.book.rates.divine ?? Infinity
@@ -106,11 +122,7 @@ export function renderPrices(
       `<text x="${x + w / 2}" y="${by + boxH * 0.8}" text-anchor="middle" font-family="${FONT}" font-size="${fit}" font-weight="700" fill="${color}">${esc(text)}</text>`,
     )
   }
-
-  if (opt.showSummary && items.length) {
-    parts.push(renderSummary(items, summary, width, height, measure, opt))
-  }
-  return svg(width, height, parts)
+  return parts
 }
 
 /** How many of the most valuable items the summary lists. */
@@ -128,69 +140,92 @@ export const HOVER = {
 
 const DIVIDER = 'rgba(255,255,255,0.09)'
 
-function renderSummary(items: StashItem[], s: Summary, width: number, height: number, measure: Measure, opt: RenderOptions): string {
+const TITLE = { stash: 'Stash', inventory: 'Inventory' }
+
+/** One box for all panels: the overlay can take the mouse in one area only. */
+function renderSummary(sections: Section[], width: number, height: number, measure: Measure, opt: RenderOptions): string {
   const size = Math.max(11, Math.round(height * 0.014))
   const line = Math.round(size * 1.55)
   const pad = Math.round(size * 0.7)
-  const right = Math.max(opt.panelRight, ...items.map((i) => i.box.x + i.box.w))
-  const top = Math.min(...items.map((i) => i.box.y))
-  const total = (s.ambiguous > 0 ? '≥ ' : '') + formatValue(opt.book, s.total, opt.currency)
-  type Row = { text: string; color: string; bold: boolean; size: number }
-  const head: Row[] = [
-    { text: `Stash Ninja · ${opt.caption}`, color: COLOR.dim, bold: false, size: Math.round(size * 0.85) },
-    { text: `Total ${total}`, color: COLOR.rich, bold: true, size: Math.round(size * 1.15) },
+  type Row = { text: string; color: string; bold: boolean; size: number; item?: ItemTotal }
+  const caption: Row = { text: `Stash Ninja · ${opt.caption}`, color: COLOR.dim, bold: false, size: Math.round(size * 0.85) }
+  const blocks: Row[][] = sections.map(({ panel, summary: s }) => [
+    {
+      text: `${TITLE[panel]} ${s.ambiguous > 0 ? '≥ ' : ''}${formatValue(opt.book, s.total, opt.currency)}`,
+      color: COLOR.rich,
+      bold: true,
+      size: Math.round(size * 1.15),
+    },
     {
       text: [`${s.priced} priced`, s.unpriced && `${s.unpriced} no price`, s.unknown && `${s.unknown} not recognised`].filter(Boolean).join(' · '),
       color: COLOR.dim,
       bold: false,
       size,
     },
-  ]
-  const shown = s.top.slice(0, TOP)
-  const list: Row[] = shown.map((t) => {
-    const name = t.status === 'ambiguous' ? `${t.names[0]} (or ${t.names.length - 1} more)` : t.names[0]
-    const stacks = t.stacks.length > 1 ? ` (${t.stacks.length} stacks)` : ''
-    return {
-      text: `${formatValue(opt.book, t.total, opt.currency)}  ${t.count}x ${name}${stacks}`,
-      color: t.status === 'ambiguous' ? COLOR.ambiguous : COLOR.text,
-      bold: false,
-      size,
-    }
-  })
-  const rows = [...head, ...list]
+    ...s.top.slice(0, TOP).map((t): Row => {
+      const name = t.status === 'ambiguous' ? `${t.names[0]} (or ${t.names.length - 1} more)` : t.names[0]
+      const stacks = t.stacks.length > 1 ? ` (${t.stacks.length} stacks)` : ''
+      return {
+        text: `${formatValue(opt.book, t.total, opt.currency)}  ${t.count}x ${name}${stacks}`,
+        color: t.status === 'ambiguous' ? COLOR.ambiguous : COLOR.text,
+        bold: false,
+        size,
+        item: t,
+      }
+    }),
+  ])
+  const rows = [caption, ...blocks.flat()]
+  const gap = Math.round(line * 0.5)
   const boxW = Math.round(Math.max(...rows.map((r) => measure(r.text, r.size, r.bold))) + pad * 2)
-  const boxH = rows.length * line + pad * 2
-  // Beside the stash panel; if there is no room, over its top-right corner.
-  let x = right + Math.round(size * 1.5)
-  if (x + boxW > width) x = Math.max(0, right - boxW)
-  const y = Math.max(0, Math.min(top, height - boxH))
-  const rowTop = (i: number) => y + pad + line * i
+  const boxH = rows.length * line + (blocks.length - 1) * gap + pad * 2
+  const away = Math.round(size * 1.5)
+  const grid = gridRect(width, height)
+  let x: number
+  let y = Math.max(0, Math.min(...sections[0].items.map((i) => i.box.y), height - boxH))
+  if (sections[0].panel === 'stash') {
+    // Beside the stash panel; if there is no room, over its top-right corner.
+    const right = Math.max(opt.panelRight, ...sections[0].items.map((i) => i.box.x + i.box.w))
+    x = right + away
+    if (x + boxW > width) x = Math.max(0, right - boxW)
+  } else x = Math.max(0, grid.x - away - boxW)
+  // With the inventory open, above the height of its grid: a Titan's extra
+  // cells are left of the grid, and the box would keep the mouse from them.
+  if (sections.some((s) => s.panel === 'inventory')) y = Math.max(0, Math.min(y, grid.y - away - boxH))
   const out = [
     `<rect ${HOVER.box}="1" x="${x}" y="${y}" width="${boxW}" height="${boxH}" rx="${Math.round(size * 0.4)}" fill="rgba(14,14,16,0.92)" stroke="#3a3d44" stroke-width="1"/>`,
   ]
-  head.forEach((r, i) => out.push(textLine(x + pad, rowTop(i) + r.size, r.text, r.size, r.color, r.bold)))
   const lineAt = (yy: number, color: string) =>
     `<line x1="${x + pad * 0.5}" x2="${x + boxW - pad * 0.5}" y1="${yy}" y2="${yy}" stroke="${color}" stroke-width="1"/>`
-  if (list.length) out.push(lineAt(rowTop(head.length) - line * 0.18, 'rgba(255,255,255,0.18)'))
-
-  // Item rows: a hover area each, a thin divider between them, and the cells
-  // to highlight when the row is hovered.
   const glow = Math.max(2, Math.round(size / 5))
-  list.forEach((r, k) => {
-    const i = head.length + k
-    const ry = rowTop(i) - line * 0.18
-    if (k > 0) out.push(lineAt(ry, DIVIDER))
-    out.push(
-      `<g ${HOVER.row}="${k}"><rect x="${x + 1}" y="${ry}" width="${boxW - 2}" height="${line}" fill="transparent" pointer-events="all"/>` +
-        textLine(x + pad, rowTop(i) + r.size, r.text, r.size, r.color, r.bold) +
-        '</g>',
-    )
-    const cells = shown[k].stacks.map(
-      (st) =>
-        `<rect x="${st.box.x - glow}" y="${st.box.y - glow}" width="${st.box.w + 2 * glow}" height="${st.box.h + 2 * glow}" rx="${glow * 2}" ` +
-        `fill="rgba(255,211,107,0.16)" stroke="${COLOR.rich}" stroke-width="${glow}"/>`,
-    )
-    out.push(`<g ${HOVER.highlight}="${k}" style="display:none">${cells.join('')}</g>`)
+  let rowTop = y + pad
+  const text = (r: Row) => textLine(x + pad, rowTop + r.size, r.text, r.size, r.color, r.bold)
+  out.push(text(caption))
+  rowTop += line
+  let k = 0
+  blocks.forEach((block, b) => {
+    if (b > 0) {
+      out.push(lineAt(rowTop + gap * 0.3, 'rgba(255,255,255,0.3)'))
+      rowTop += gap
+    }
+    block.forEach((r, i) => {
+      const ry = rowTop - line * 0.18
+      if (r.item) {
+        // A hover area, a divider above it, and the cells to highlight when
+        // the row is hovered.
+        out.push(lineAt(ry, block[i - 1].item ? DIVIDER : 'rgba(255,255,255,0.18)'))
+        out.push(
+          `<g ${HOVER.row}="${k}"><rect x="${x + 1}" y="${ry}" width="${boxW - 2}" height="${line}" fill="transparent" pointer-events="all"/>${text(r)}</g>`,
+        )
+        const cells = r.item.stacks.map(
+          (st) =>
+            `<rect x="${st.box.x - glow}" y="${st.box.y - glow}" width="${st.box.w + 2 * glow}" height="${st.box.h + 2 * glow}" rx="${glow * 2}" ` +
+            `fill="rgba(255,211,107,0.16)" stroke="${COLOR.rich}" stroke-width="${glow}"/>`,
+        )
+        out.push(`<g ${HOVER.highlight}="${k}" style="display:none">${cells.join('')}</g>`)
+        k++
+      } else out.push(text(r))
+      rowTop += line
+    })
   })
   return out.join('')
 }

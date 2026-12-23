@@ -9,6 +9,7 @@ import {
   type LastLog,
   loadConfig,
   STORAGE_CURRENCY,
+  STORAGE_INVENTORY,
   STORAGE_LAST_FRAME,
   STORAGE_LAST_LOG,
   STORAGE_MIN_LABEL,
@@ -89,8 +90,8 @@ function HotkeyBox({ ctx }: { ctx: ScalpelPluginContext }) {
     <div style={box}>
       <div style={{ fontWeight: 600, marginBottom: 6 }}>Hotkey</div>
       <div style={{ color: dim, marginBottom: 8, lineHeight: 1.5 }}>
-        Open a stash tab and press it: every currency-exchange item in the tab gets its poe.ninja price, and the tab total shows beside
-        the stash. Press it again or Esc to hide them. It is the same key as <b>Toggle Stash Ninja</b> in Settings → Macros.
+        Open a stash tab or your inventory and press it: every currency-exchange item in them gets its poe.ninja price, and the total of
+        each shows beside the stash. Press it again or Esc to hide them. It is the same key as <b>Toggle Stash Ninja</b> in Settings → Macros.
       </div>
       {!api ? (
         <div style={{ color: dim }}>Bind it in Settings → Macros.</div>
@@ -164,10 +165,16 @@ function DisplayBox({ ctx }: { ctx: ScalpelPluginContext }) {
             </select>
           </label>
           <Check
+            checked={cfg.inventory}
+            onChange={(v) => set('inventory', STORAGE_INVENTORY, v)}
+            title="Price the inventory too"
+            text="When the inventory is open, with a total of its own. Includes the extra slots of a Titan's Colossal Capacity."
+          />
+          <Check
             checked={cfg.showSummary}
             onChange={(v) => set('showSummary', STORAGE_SHOW_SUMMARY, v)}
-            title="Show the tab total"
-            text="The total and the most valuable stacks, in a box beside the stash."
+            title="Show the totals"
+            text="The total and the most valuable stacks of the stash tab and of the inventory, in a box beside the stash."
           />
           <Check
             checked={cfg.showUnknown}
@@ -185,6 +192,7 @@ function DisplayBox({ ctx }: { ctx: ScalpelPluginContext }) {
               void ctx.storage.set(STORAGE_MIN_LABEL, DEFAULT_CONFIG.minLabel)
               void ctx.storage.set(STORAGE_SHOW_SUMMARY, DEFAULT_CONFIG.showSummary)
               void ctx.storage.set(STORAGE_SHOW_UNKNOWN, DEFAULT_CONFIG.showUnknown)
+              void ctx.storage.set(STORAGE_INVENTORY, DEFAULT_CONFIG.inventory)
             }}
             style={linkButton}
           >
@@ -202,7 +210,7 @@ function AboutBox() {
       <div style={{ fontWeight: 600, marginBottom: 6 }}>What gets priced</div>
       <div style={{ color: dim, lineHeight: 1.5 }}>
         Items poe.ninja tracks on PoE2's currency exchange (currency, essences, runes, soul cores, omens, catalysts, fragments and the
-        rest), in any tab type: normal, quad and special tabs. Items are recognised by their icon, stack sizes are read from the cell.
+        rest), in any tab type (normal, quad and special tabs) and in the inventory. Items are recognised by their icon, stack sizes are read from the cell.
         Labels in blue (≥) are lower bounds: uncut gems share one icon across levels, so they are valued as the cheapest of them. Greater
         and Perfect orbs are told apart by their tier mark (II, III). Icon data: {(iconFile as { builtAt: string }).builtAt}, {(iconFile as { groups: unknown[] }).groups.length} icons.
       </div>
@@ -241,7 +249,7 @@ async function framePng(url: string): Promise<Blob> {
   return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('no PNG'))), 'image/png'))
 }
 
-/** The stash area of the last capture, to copy or save for a bug report:
+/** The stash and inventory areas of the last capture, to copy or save for a bug report:
  *  with HDR and similar settings the capture can look unlike a screenshot. */
 function LastCapture({ frame }: { frame: LastFrame }) {
   const [status, setStatus] = useState('')
@@ -283,7 +291,7 @@ function LastCapture({ frame }: { frame: LastFrame }) {
         </button>
         <span style={{ color: dim }}>{status}</span>
       </div>
-      <img src={url} alt="The stash as the plugin captured it" style={{ maxWidth: '100%', borderRadius: 4 }} />
+      <img src={url} alt="The stash and inventory as the plugin captured them" style={{ maxWidth: '100%', borderRadius: 4 }} />
     </div>
   )
 }

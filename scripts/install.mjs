@@ -28,6 +28,21 @@ function addId(listPath, id) {
   writeFileSync(listPath, JSON.stringify(ids))
 }
 
+/** Lists the plugin as unpacked, with the folder it came from: that is what
+ *  Scalpel's Reload button copies again. Entries are ids or { id, sourceDir }. */
+function addUnpacked(listPath, id, sourceDir) {
+  let entries = []
+  if (existsSync(listPath)) {
+    try {
+      const raw = JSON.parse(readFileSync(listPath, 'utf-8'))
+      if (Array.isArray(raw)) entries = raw.filter((e) => (typeof e === 'string' ? e : e?.id) !== id)
+    } catch {
+      entries = []
+    }
+  }
+  writeFileSync(listPath, JSON.stringify([...entries, { id, sourceDir }]))
+}
+
 if (!existsSync(join(distDir, 'manifest.json')) || !existsSync(join(distDir, 'plugin.js'))) {
   console.error('dist/ is missing manifest.json or plugin.js — run npm run build first')
   process.exit(1)
@@ -39,7 +54,7 @@ for (const name of readdirSync(distDir)) {
 }
 
 addId(join(pluginsRoot, 'installed.json'), PLUGIN_ID)
-addId(join(pluginsRoot, 'unpacked.json'), PLUGIN_ID)
+addUnpacked(join(pluginsRoot, 'unpacked.json'), PLUGIN_ID, distDir)
 
 console.log(`Installed ${PLUGIN_ID} → ${destDir}`)
 console.log('Restart Scalpel, then set a hotkey in the Stash Ninja tab.')

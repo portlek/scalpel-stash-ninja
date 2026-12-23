@@ -155,11 +155,12 @@ describe('settings', () => {
   it('falls back to defaults for missing or invalid values', () => {
     expect(cleanConfig({})).toEqual(DEFAULT_CONFIG)
     expect(cleanConfig({ currency: 'mirror', minLabel: -1, showUnknown: 'yes' })).toEqual(DEFAULT_CONFIG)
-    expect(cleanConfig({ currency: 'divine', minLabel: 5, showUnknown: true, showSummary: false })).toEqual({
+    expect(cleanConfig({ currency: 'divine', minLabel: 5, showUnknown: true, showSummary: false, inventory: false })).toEqual({
       currency: 'divine',
       minLabel: 5,
       showUnknown: true,
       showSummary: false,
+      inventory: false,
     })
   })
 })
