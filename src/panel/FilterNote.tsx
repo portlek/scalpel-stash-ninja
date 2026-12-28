@@ -1,8 +1,7 @@
-import type { ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
+import { Button, type ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import { useEffect, useState } from 'react'
-import { COLOR } from '../core/draw'
 import { readRitualFilter, RITUAL_FILTER_KEY, RITUAL_FILTER_SECTION, type RitualFilter } from '../ritual/filter'
-import { LinkButton, text } from './ui'
+import { Banner, text } from './ui'
 
 /** Warns while the game applies the item filter to the Ritual window. */
 export function FilterNote({ ctx }: { ctx: ScalpelPluginContext }) {
@@ -18,20 +17,27 @@ export function FilterNote({ ctx }: { ctx: ScalpelPluginContext }) {
   }, [])
 
   if (!filter) return null
-  const recheck = <LinkButton onClick={check}>Check again</LinkButton>
+  const recheck = (
+    <div style={{ marginTop: 6 }}>
+      <Button size="sm" onClick={check}>
+        Check again
+      </Button>
+    </div>
+  )
   if (filter.state === 'off') return <div style={text}>Your item filter is not applied to the Ritual window: every reward can be priced.</div>
   if (filter.state === 'unknown') {
     return (
       <div style={text}>
         Could not check whether your item filter is applied to the Ritual window (the game's config file was not found, or has no such
         setting). If rewards you can afford are greyed out there, it is, and they may not get an exact price: set{' '}
-        <code>{RITUAL_FILTER_KEY}=false</code> in the game's config file. {recheck}
+        <code>{RITUAL_FILTER_KEY}=false</code> in the game's config file.
+        {recheck}
       </div>
     )
   }
   return (
-    <div>
-      <div style={{ fontWeight: 600, marginBottom: 6, color: COLOR.warn }}>Your item filter is applied to the Ritual window</div>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <Banner tone="warn" message="Your item filter is applied to the Ritual window" />
       <div style={text}>
         Rewards your filter hides are greyed out there. Without its colours a reward can look like another one, so it may get a price range,
         or none. To price every reward:

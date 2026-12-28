@@ -103,7 +103,7 @@ Until it is listed in Scalpel's registry, sideload it:
 
 To build it yourself: `npm install`, then `npm run build` (writes `dist/plugin.js` and `dist/manifest.json`).
 
-Needs Scalpel 1.0.7 or newer on Windows. The game must run windowed or windowed fullscreen.
+Needs Scalpel 1.1.0 or newer on Windows. The game must run windowed or windowed fullscreen.
 
 ## How it works
 

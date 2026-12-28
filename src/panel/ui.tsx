@@ -1,15 +1,19 @@
-/** Building blocks of the plugin's tab. */
+/** Building blocks of the plugin's tab, where the SDK has none: laid out like
+ *  Scalpel's own settings, with its classes and design tokens. */
 
+import { ErrorBanner } from '@scalpelpoe/plugin-sdk'
 import type { CSSProperties, ReactNode } from 'react'
 
-export const dim = 'var(--text-dim, #9aa0a8)'
-export const text: CSSProperties = { color: dim, lineHeight: 1.5 }
+/** A font size that follows the text size picked in Scalpel. */
+export const px = (size: number) => `calc(${size}px * var(--font-scale, 1))`
 
-export function Card({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
+export const text: CSSProperties = { color: 'var(--text-dim)', fontSize: px(11), lineHeight: 1.5 }
+
+export function Section({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) {
   return (
-    <div style={{ background: 'var(--bg-card, #15181e)', border: '1px solid var(--border, #2a2f38)', borderRadius: 6, padding: 12 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-        <span style={{ fontWeight: 600 }}>{title}</span>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div className="settings-section-title">{title}</div>
         {action}
       </div>
       {children}
@@ -17,26 +21,12 @@ export function Card({ title, action, children }: { title: string; action?: Reac
   )
 }
 
-export function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+/** Scalpel's banner, in the flow of the tab; nothing without a message. */
+export function Banner({ message, tone }: { message: string | null; tone: 'error' | 'warn' }) {
+  if (!message) return null
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{ background: 'transparent', color: 'var(--accent, #c8a060)', border: 'none', cursor: 'pointer', padding: 0 }}
-    >
-      {children}
-    </button>
-  )
-}
-
-export function Check({ checked, onChange, title, note }: { checked: boolean; onChange: (v: boolean) => void; title: string; note: ReactNode }) {
-  return (
-    <label style={{ display: 'flex', gap: 8, alignItems: 'flex-start', cursor: 'pointer' }}>
-      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} style={{ marginTop: 3 }} />
-      <span>
-        <span style={{ display: 'block' }}>{title}</span>
-        <span style={{ display: 'block', color: dim, fontSize: 11 }}>{note}</span>
-      </span>
-    </label>
+    <div style={{ borderRadius: 4, overflow: 'hidden' }}>
+      <ErrorBanner inline message={message} tone={tone} />
+    </div>
   )
 }

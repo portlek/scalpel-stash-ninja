@@ -7,6 +7,6 @@
   "author": "portlek",
   "homepage": "https://github.com/portlek/scalpel-stash-ninja",
   "iconUrl": "https://raw.githubusercontent.com/portlek/scalpel-stash-ninja/master/icon.svg?v=2",
-  "scalpelMinVersion": ">=1.0.7",
+  "scalpelMinVersion": ">=1.1.0",
   "poeVersions": [2]
 }
