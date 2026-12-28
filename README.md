@@ -9,9 +9,9 @@ A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 th
 | [Runeshape Combinations](#runeshape-combinations) | a price beside every reward of the list |
 | [Currency Exchange](#currency-exchange), picking an item | what each item sells for in another currency, and the best flips |
 
-![The Ritual window with every reward priced, and the box that lists them](docs/example-ritual.v2.webp)
+![The Ritual window with every reward priced, and the box that lists them](docs/example-ritual.v3.webp)
 
-The prices appear as they are found. Until all of them are there, an arrow turns in the box, and a line at the top of the screen says what the plugin is doing. Press the hotkey again, Esc, or click anywhere in the game to hide the prices.
+The prices appear as they are found. Until all of them are there, an arrow turns in the box, and a line at the top of the screen says what the plugin is doing. Press the hotkey again, Esc, or click anywhere in the game to hide the prices. Everything is drawn in the theme picked in Scalpel.
 
 It replaces [Ritual Ninja](https://github.com/portlek/scalpel-ritual-ninja) and [Rune Price Checker](https://github.com/portlek/scalpel-expedition): remove or disable those two. Their settings are not taken over.
 
@@ -19,16 +19,16 @@ It replaces [Ritual Ninja](https://github.com/portlek/scalpel-ritual-ninja) and 
 
 It works in **any tab type**: normal and quad tabs as well as special (affinity) tabs, so an Abyss or Breach item in a plain tab is priced too, like in Exile UI's [Stash-Ninja](https://github.com/Lailloken/Exile-UI/wiki/Stash%E2%80%90Ninja). An open **inventory** is priced as well, with a total of its own, including the 20 extra slots of a Titan's Colossal Capacity.
 
-![The runes tab and the inventory, each with its own total; a hovered row outlines its item](docs/example-inventory.v2.webp)
+![The runes tab and the inventory, each with its own total; a hovered row outlines its item](docs/example-inventory.v3.webp)
 
-![A normal tab](docs/example-regular.v3.webp)
+![A normal tab](docs/example-regular.v4.webp)
 
 <details>
 <summary>More tabs: currency and essences</summary>
 
-![The currency tab](docs/example-currency.v1.webp)
+![The currency tab](docs/example-currency.v2.webp)
 
-![The essence tab](docs/example-essence.v3.webp)
+![The essence tab](docs/example-essence.v4.webp)
 
 </details>
 
@@ -41,7 +41,7 @@ Every item poe.ninja tracks on PoE2's currency exchange: currency, fragments, Ab
 
 ## Ritual window
 
-![The rewards to choose from and the deferred ones, each with a total](docs/example-ritual-deferred.v1.webp)
+![The rewards to choose from and the deferred ones, each with a total](docs/example-ritual-deferred.v2.webp)
 
 - **The box** lists the rewards you can still choose, most valuable first, and below them the ones you already **deferred**, each with a total. Equal rewards are added up. **Hover a row** to outline its rewards in the window.
 - **Greyed-out rewards**, which cost more tribute than you have, are priced too: those are the ones to think of deferring.
@@ -67,7 +67,7 @@ On Linux, Scalpel does not find the game's config file inside the Proton prefix,
 
 ## Currency Exchange
 
-![The list of essences with the difference between the markets of each, and the best flips](docs/example-exchange.v2.webp)
+![The list of essences with the difference between the markets of each, and the best flips](docs/example-exchange.v3.webp)
 
 With the list of items open (**I Want** or **I Have**), any category or search:
 
@@ -82,6 +82,13 @@ The rates are poe.ninja's **averages of past trades, not live offers**, which th
 
 Everything is in the plugin's **Stash Ninja** tab in Scalpel:
 
+<details>
+<summary>The tab</summary>
+
+![The Stash Ninja tab in Scalpel](docs/settings.v1.webp)
+
+</details>
+
 - **Hotkey:** Ctrl+R, unless you already use that key in Scalpel: then click the field and press another one (the same binding as **Toggle Stash Ninja** in Settings → Macros).
 - **Currency:** Exalted Orb, Chaos Orb, Divine Orb, or **Auto** (the default): divines from one divine up, exalted orbs below. On the Runeshape Combinations list, Auto shows each reward in the currency it trades in most on poe.ninja's exchange.
 - **Hide the prices when clicking in game** (on by default), in every window: turn it off to keep them up while you move items. Scalpel takes this setting when it starts, so restart Scalpel after changing it.
@@ -91,7 +98,7 @@ Everything is in the plugin's **Stash Ninja** tab in Scalpel:
 
 Other changes apply the next time you open the overlay.
 
-<sub>The Runeshape Combinations picture is from the game. The others are game screenshots with the prices drawn by the plugin itself, as of 28 December 2026 in Conquerors of Wraeclast; what lies outside a cropped screenshot is black.</sub>
+<sub>The Runeshape Combinations picture is from the game. The other windows are game screenshots with the prices drawn by the plugin itself, as of 28 December 2026 in Conquerors of Wraeclast; what lies outside a cropped screenshot is black.</sub>
 
 ## Install
 
