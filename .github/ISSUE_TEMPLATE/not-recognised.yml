@@ -1,0 +1,75 @@
+name: Something not recognised?
+description: An item, a price, a stack size or a whole window is missing or read wrong.
+title: "Not recognised: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        What helps most is the picture the plugin itself saw. With HDR and similar settings it can look unlike a screenshot.
+
+        1. Turn on **developer mode** in Scalpel's settings.
+        2. Open the window in the game and press the hotkey **again**: the picture is only kept in developer mode.
+        3. Open the **Stash Ninja** tab in Scalpel and scroll to **Last reading**.
+  - type: dropdown
+    id: window
+    attributes:
+      label: Which window?
+      options:
+        - Stash tab
+        - Inventory
+        - Ritual window
+        - Runeshape Combinations list
+        - Currency Exchange
+        - Another one, or several
+    validations:
+      required: true
+  - type: dropdown
+    id: problem
+    attributes:
+      label: What is wrong?
+      multiple: true
+      options:
+        - The window is not found ("nothing to price on screen")
+        - Items are missing or marked with a "?"
+        - An item is taken for another one
+        - A stack size is wrong
+        - A price is wrong or missing
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Which item, and what should it be?
+      placeholder: "Second row, third from the left: it says Orb of Alchemy, but it is a Chaos Orb."
+    validations:
+      required: true
+  - type: textarea
+    id: picture
+    attributes:
+      label: Picture from Last reading
+      description: Press **Copy** next to "Last capture" and paste it here, or press **Save** and drop the file here. If there is none, add a screenshot of the whole game.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Text from Last reading
+      description: Select the text above the picture and copy it. It holds what was read, the league, and the game's display settings (resolution, HDR, brightness, upscaling).
+      render: text
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Plugin version
+      placeholder: "0.2.0"
+    validations:
+      required: true
+  - type: input
+    id: system
+    attributes:
+      label: System and display
+      description: Whatever may matter, such as an ultrawide screen, GeForce NOW, or a colour filter.
+      placeholder: "Windows 11, 3440x1440, HDR on"

@@ -133,7 +133,7 @@ The first run downloads the OCR engine and English data (a few MB) from jsDelivr
 
 ## Something not recognised?
 
-Please open an issue with the picture and the text of **Last reading** (turn on developer mode in Scalpel's settings, then press **Save** and **Copy** in the plugin's tab). A screenshot can look right where the capture does not. The text includes the game's display settings (resolution, HDR, brightness, upscaling) from its config file, and nothing else of that file.
+Please [open an issue](https://github.com/portlek/scalpel-stash-ninja/issues/new?template=not-recognised.yml): the form asks for the picture and the text of **Last reading** in the plugin's tab. To get them, turn on developer mode in Scalpel's settings and press the hotkey again; then press **Copy** or **Save** for the picture, and select the text to copy it. A screenshot can look right where the capture does not. The text includes the game's display settings (resolution, HDR, brightness, upscaling) from its config file, and nothing else of that file.
 
 ## Development
 
