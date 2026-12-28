@@ -83,3 +83,6 @@ export class LazyOcr {
     return this.pool
   }
 }
+
+/** For lines of text, in every window that has some. */
+export const lineOcr = new LazyOcr(LINE_PARAMS, 3)

@@ -1,11 +1,11 @@
 /** What to draw next to each reward row, and drawing it as SVG. */
 
 import { esc, FONT, type Measure, svg } from '../core/draw'
+import type { Pair } from '../core/pairs'
 import { convert, formatAmount, type PriceBook, type Unit, UNIT_SHORT } from '../core/prices'
 import type { Config } from '../settings'
 import type { Reading } from './read'
 import type { Row } from './rows'
-import type { Pair } from './volume'
 
 export type Tone = 'best' | 'normal' | 'unknown' | 'pending'
 

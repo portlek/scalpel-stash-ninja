@@ -17,7 +17,8 @@ import { analyze, type Analysis, locate, summarize } from '../../src/stash/analy
 import { applyCurve } from '../../src/core/tone'
 import { calibrate } from '../../src/stash/calibrate'
 import { stashRight } from '../../src/stash/detect'
-import { HOVER, renderPrices } from '../../src/stash/render'
+import { HOVER } from '../../src/core/hover'
+import { renderPrices } from '../../src/stash/render'
 import { asSharp, nodeOcr, prices, stashFrame as load } from '../support'
 
 const icons = stashIcons()

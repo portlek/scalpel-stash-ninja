@@ -1,7 +1,8 @@
 /** Which of the game windows the plugin prices is open. */
 
 import type { Capture, Frame } from './core/capture'
-import type { Rgba } from './core/image'
+import type { Box, Rgba } from './core/image'
+import { findTiles } from './exchange/tiles'
 import { findGrid, type Grid } from './ritual/grid'
 import { findList, type List, listPart } from './runes/rows'
 import { recognised } from './stash/calibrate'
@@ -13,6 +14,7 @@ export type Found =
   /** `part` of the frame holds `list`. `otherwise`: the few rows found may be the game world's; if they name no
    *  item, these panels are what is open. */
   | { window: 'runes'; frame: Frame; part: Rgba; list: List; otherwise: Panels | null }
+  | { window: 'exchange'; frame: Frame; tiles: Box[] }
   | { window: 'stash'; frame: Frame; panels: Panels }
   /** `note`: why the panels were not found, for the log. */
   | { window: null; frame: Frame; note: string }
@@ -27,6 +29,9 @@ export function look(frame: Frame, icons: IconGroup[], withInventory: boolean): 
   // items in the stash.
   const grid = findGrid(frame.img)
   if (grid) return { found: { window: 'ritual', frame, grid }, sure: true }
+
+  const tiles = findTiles(frame.img)
+  if (tiles.length) return { found: { window: 'exchange', frame, tiles }, sure: true }
 
   const panels = findPanels(frame.img, icons, withInventory)
   const items = panels.stash.items.length

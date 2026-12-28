@@ -1,5 +1,5 @@
 /**
- * Which currency an item trades in most, from poe.ninja's exchange details.
+ * What an item trades for against each currency, from poe.ninja's exchange details.
  *
  * The host's price snapshot has no trade volume, and poe.ninja sends no CORS
  * headers, so a plugin cannot fetch it itself. Scalpel's renderer bridge has
@@ -9,7 +9,7 @@
  * missing or fails, 'auto' falls back to its plain rule.
  */
 
-import { type Unit, UNIT_SHORT } from '../core/prices'
+import { type Unit, UNIT_SHORT } from './prices'
 
 /** One currency pair of an item on poe.ninja's exchange. */
 export interface Pair {
@@ -43,16 +43,26 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
   return Promise.race([p, new Promise<null>((r) => setTimeout(() => r(null), ms))])
 }
 
+/** Lookups under way at once: a page of the Currency Exchange has some forty items. */
+const AT_ONCE = 8
+
+/** Looks up the pairs of each poe.ninja name and gives them to `got` as they
+ *  come: null where they are unknown. No more are asked for once `wanted` says no. */
+export async function lookUpPairs(names: Iterable<string>, got: (name: string, pairs: Pair[] | null) => void, wanted: () => boolean = () => true): Promise<void> {
+  const api = detailsApi()
+  const left = [...new Set(names)]
+  const work = async () => {
+    for (let name = left.shift(); name !== undefined && wanted(); name = left.shift()) {
+      const d = api ? await withTimeout(api.exchangeDetails(name).catch(() => null), 5000) : null
+      got(name, d?.pairs ?? null)
+    }
+  }
+  await Promise.all(Array.from({ length: AT_ONCE }, work))
+}
+
 /** The busiest pair of each poe.ninja name, or null where it is unknown. */
 export async function busiestPairs(names: Iterable<string>): Promise<Map<string, (Pair & { currency: Unit }) | null>> {
   const out = new Map<string, (Pair & { currency: Unit }) | null>()
-  const api = detailsApi()
-  const list = [...new Set(names)]
-  await Promise.all(
-    list.map(async (name) => {
-      const d = api ? await withTimeout(api.exchangeDetails(name).catch(() => null), 5000) : null
-      out.set(name, d ? busiestPair(d.pairs) : null)
-    }),
-  )
+  await lookUpPairs(names, (name, pairs) => out.set(name, pairs && busiestPair(pairs)))
   return out
 }

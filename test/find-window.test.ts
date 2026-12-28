@@ -5,7 +5,7 @@ import type { Rgba } from '../src/core/image'
 import { applyCurve } from '../src/core/tone'
 import { stashIcons } from '../src/data'
 import { findWindow, look } from '../src/find-window'
-import { ritualFrame, runesFrame, SHIFTS, stashFrame } from './support'
+import { exchangeFrame, ritualFrame, runesFrame, SHIFTS, stashFrame } from './support'
 
 const icons = stashIcons()
 const names = (dir: string) => readdirSync(`testdata/${dir}`).filter((f) => /\.(png|webp)$/.test(f))
@@ -24,6 +24,10 @@ describe('the open window', () => {
 
   it.each(names('runes'))('is the runes list in %s', async (f) => {
     expect(see(await runesFrame(bare(f))).found.window).toBe('runes')
+  })
+
+  it('is the Currency Exchange with its item list open', async () => {
+    for (const height of [1440, 1080]) expect(see(await exchangeFrame('want-essences', height)).found.window).toBe('exchange')
   })
 
   it('is none in a tab without items', async () => {

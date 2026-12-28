@@ -45,6 +45,13 @@ export async function runesFrame(name: string): Promise<Rgba> {
   return RUNES_AT[name] ? placed(img, RUNES_AT[name]) : img
 }
 
+/** A crop of the Currency Exchange's item list, on a game window `height` px tall. */
+export async function exchangeFrame(name: string, height = 1440): Promise<Rgba> {
+  const k = height / 1440
+  const img = await picture(`exchange/${name}.png`, (s) => (k === 1 ? s : s.resize({ height: Math.round(1202 * k) })))
+  return placed(img, [Math.round(2560 * k), height, Math.round(663 * k), Math.round(120 * k)])
+}
+
 /** A Ritual capture, resized to a frame `height` px tall. */
 export const ritualFrame = (file: string, height: number, change: (s: Sharp) => Sharp = (s) => s) => picture(`ritual/${file}`, (s) => change(s).resize({ height }))
 

@@ -2,6 +2,7 @@
 
 import type { Frame } from '../core/capture'
 import { canvasMeasure } from '../core/draw'
+import { wireHover } from '../core/hover'
 import type { Box, Rgba } from '../core/image'
 import { DIGIT_PARAMS, LazyOcr, type Ocr } from '../core/ocr'
 import { digitTemplates } from '../data'
@@ -10,7 +11,7 @@ import { analyze, summarize } from './analyze'
 import { panelRect, stashRight } from './detect'
 import { inventoryRect } from './inventory'
 import type { Panels } from './panels'
-import { HOVER, renderPending, renderPrices, type Section } from './render'
+import { renderPending, renderPrices, type Section } from './render'
 
 /** Stack sizes are read with the digit templates; OCR only reads the ones they
  *  are unsure of. */
@@ -21,27 +22,6 @@ export function stashAreas({ width, height }: Rgba, withInventory: boolean): Box
   const r = panelRect(width, height)
   const stash = { x: 0, y: 0, w: stashRight(width, height), h: r.y + r.h }
   return withInventory ? [stash, inventoryRect(width, height)] : [stash]
-}
-
-/** Hovering an item row of the summary highlights that item's cells. The
- *  overlay leaves the mouse to the game everywhere but over the summary. */
-function wireHover(s: Session, svg: SVGSVGElement, scale: number): void {
-  const box = svg.querySelector(`[${HOVER.box}]`)
-  if (!box) return
-  const css = (attr: string) => Number(box.getAttribute(attr)) / scale
-  s.ctx.setInteractiveRegion({ x: css('x'), y: css('y'), width: css('width'), height: css('height') })
-  for (const row of svg.querySelectorAll<SVGGElement>(`[${HOVER.row}]`)) {
-    const highlight = svg.querySelector<SVGGElement>(`[${HOVER.highlight}="${row.getAttribute(HOVER.row)}"]`)
-    const area = row.querySelector('rect')
-    row.addEventListener('mouseenter', () => {
-      if (highlight) highlight.style.display = ''
-      area?.setAttribute('fill', HOVER.rowFill)
-    })
-    row.addEventListener('mouseleave', () => {
-      if (highlight) highlight.style.display = 'none'
-      area?.setAttribute('fill', 'transparent')
-    })
-  }
 }
 
 export async function priceStash(s: Session, frame: Frame, panels: Panels): Promise<Report | null> {
@@ -78,7 +58,7 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
     }),
     frame.scale,
   )
-  wireHover(s, svg, frame.scale)
+  wireHover(s.ctx, svg, frame.scale)
   const byOcr = sections.flatMap((x) => x.items).filter((i) => i.status !== 'unknown' && i.countBy === 'ocr').length
   return { log: [about, ...log, `analysis ${ms(performance.now() - start)} (stack sizes by OCR: ${byOcr})`], frame, areas: stashAreas(frame.img, cfg.inventory) }
 }

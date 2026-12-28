@@ -4,15 +4,13 @@ import type { Frame } from '../core/capture'
 import { currencyIcons } from '../core/currency-icons'
 import { canvasMeasure } from '../core/draw'
 import type { Rgba } from '../core/image'
-import { LazyOcr, LINE_PARAMS } from '../core/ocr'
+import { lineOcr as ocr } from '../core/ocr'
+import { busiestPairs } from '../core/pairs'
 import { ms, type Report, type Session } from '../session'
 import { type Label, matchedNames, priceLabels, renderSvg } from './labels'
 import { readRewards } from './read'
 import { type List, listPart } from './rows'
 import { steadyFrame } from './steady'
-import { busiestPairs } from './volume'
-
-const ocr = new LazyOcr(LINE_PARAMS, 3)
 
 /** `part` of the frame `first` shows `list`. With `doubtful`, it may also be something that only
  *  looks like it: null when none of its rows names an item. */

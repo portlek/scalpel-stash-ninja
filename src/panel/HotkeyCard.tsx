@@ -25,7 +25,7 @@ export function HotkeyCard({ ctx }: { ctx: ScalpelPluginContext }) {
   return (
     <Card title="Hotkey">
       <div style={{ ...text, marginBottom: 8 }}>
-        One key for every window: open a stash tab, your inventory, the Ritual window or the Runeshape Combinations list and press it.
+        One key for every window: open a stash tab, your inventory, the Ritual window, the Runeshape Combinations list or the item list of the Currency Exchange and press it.
         Press it again or Esc to hide the prices. It is the same key as <b>Toggle Stash Ninja</b> in Settings → Macros.
       </div>
       {!api ? (

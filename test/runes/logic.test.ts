@@ -7,7 +7,7 @@ import { parseReward } from '../../src/runes/parse'
 import { readRewards } from '../../src/runes/read'
 import type { Row } from '../../src/runes/rows'
 import type { Reading } from '../../src/runes/read'
-import { busiestPair, type Pair } from '../../src/runes/volume'
+import { busiestPair, type Pair } from '../../src/core/pairs'
 import { DEFAULT_CONFIG } from '../../src/settings'
 import { prices } from '../support'
 

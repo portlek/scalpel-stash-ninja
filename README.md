@@ -7,6 +7,7 @@ A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 th
 | [Stash tab and inventory](#stash-and-inventory) | a price on every currency-exchange item, and the totals |
 | [Ritual window](#ritual-window) ("Favours") | a price on every reward, uniques included, and a list by value |
 | [Runeshape Combinations](#runeshape-combinations) | a price beside every reward of the list |
+| [Currency Exchange](#currency-exchange), picking an item | what each item sells for in another currency, and the best flips |
 
 Press the hotkey again, Esc, or click anywhere in the game to hide the prices.
 
@@ -59,6 +60,17 @@ On Linux, Scalpel does not find the game's config file inside the Proton prefix,
 - The league the prices are for is written above the first label.
 - The most valuable reward is **green**. A reward poe.ninja does not track, or one the plugin could not read, shows **???** in orange.
 
+## Currency Exchange
+
+With the list of items open (**I Want** or **I Have**), any category or search:
+
+- Many items are cheaper in one currency than in another. Each tile shows where the item is cheapest and where it is dearest, `277 ex → 1.31 div`, and the difference in percent.
+- The box lists the **best flips** on screen, by what they could bring in an hour (difference times volume), with the divines per hour that go through the slower of the two markets. **Hover a row** to outline the item.
+- Items without two busy markets (5 divines an hour) show just their price: a few odd trades make the rates there.
+- Scrolled or changed the category? Press the hotkey twice to read it again.
+
+The rates are poe.ninja's **averages of past trades, not live offers**, which the game does not publish. An order at these rates can wait a long time: for a lot of items far more buyers than sellers queue in the exalted market, and what is on offer right now costs more. Check the ratio in game before you buy. The exchange's gold fee is not included.
+
 ## Settings
 
 Everything is in the plugin's **Stash Ninja** tab in Scalpel:
@@ -88,7 +100,7 @@ Needs Scalpel 1.0.7 or newer on Windows. The game must run windowed or windowed 
 
 Pressing the hotkey takes pictures of the game window. It sends nothing to the game: no key presses, no mouse movement, no item copying.
 
-**Which window** is open is told from the picture alone (`src/find-window.ts`): the lines of the Ritual window's grid, the item background of a stash, the parchment plates of the runes list.
+**Which window** is open is told from the picture alone (`src/find-window.ts`): the lines of the Ritual window's grid, the item background of a stash, the parchment plates of the runes list, the framed tiles of the Currency Exchange.
 
 **Stash and inventory** (`src/stash/`)
 
@@ -99,6 +111,8 @@ Pressing the hotkey takes pictures of the game window. It sends nothing to the g
 **Ritual window** (`src/ritual/`): the window is captured until two frames show the same, since a frame can be half updated. The game fills the grid column by column, so the first cell not taken yet is the top left of a reward. Each reward is compared with the icons of every exchange item and unique of a size that fits there; greyed-out ones by their shapes. Deferred ones carry an emblem in their bottom right corner.
 
 **Runeshape Combinations** (`src/runes/`): the rows are found by colour, light plates on the darker page, which works at any window size or UI scale. tesseract.js reads each row's text; names are matched to poe.ninja's list with a small tolerance for slips (item levels must match exactly).
+
+**Currency Exchange** (`src/exchange/`): the tiles are found by their thin light frames, and tesseract.js reads the names. The rates per currency are the ones behind Scalpel's Price Check, looked up item by item and kept for 10 minutes.
 
 **HDR and other colours** (`src/core/tone.ts`): with HDR on, the capture shows everything several times too bright and clips the rest to white. There is nothing to set for it: the plugin finds how much brighter the picture is and takes that back, in every window. Darker and washed-out pictures work too. What stays unclear gets no price rather than a wrong one.
 
@@ -126,7 +140,7 @@ npm run install:scalpel  # build and copy into Scalpel's plugins folder, then re
 | Folder | What is in it |
 | --- | --- |
 | `src/core/` | what all windows share: capture, colours, icons and digits, OCR, prices, drawing, the hotkey |
-| `src/stash/`, `src/ritual/`, `src/runes/` | one window each: finding, reading and labelling it |
+| `src/stash/`, `src/ritual/`, `src/runes/`, `src/exchange/` | one window each: finding, reading and labelling it |
 | `src/panel/` | the plugin's tab in Scalpel |
 | `test/`, `testdata/` | the same folders again |
 

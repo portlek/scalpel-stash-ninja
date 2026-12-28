@@ -1,6 +1,7 @@
 /** Drawing the prices over the stash and the inventory as one SVG in frame pixels. */
 
 import { COLOR, esc, FONT, type Measure, svg } from '../core/draw'
+import { HOVER } from '../core/hover'
 import type { Box } from '../core/image'
 import { type Currency, formatValue, type PriceBook } from '../core/prices'
 import type { ItemTotal, StashItem, Summary } from './analyze'
@@ -95,16 +96,6 @@ function renderLabels({ items, cell }: Section, measure: Measure, opt: RenderOpt
 
 /** How many of the most valuable items the summary lists. */
 const TOP = 8
-
-/** Markers the overlay wires up for hovering (see overlay.ts): the summary
- *  box, each item row, and each row's cell highlights. */
-export const HOVER = {
-  box: 'data-summary',
-  row: 'data-row',
-  highlight: 'data-highlight',
-  /** Fill of a hovered row. */
-  rowFill: 'rgba(255,255,255,0.08)',
-}
 
 const DIVIDER = 'rgba(255,255,255,0.09)'
 

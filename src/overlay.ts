@@ -6,6 +6,7 @@ import { COLOR, el, FONT } from './core/draw'
 import { getSnapshot, priceBook } from './core/prices'
 import { stashIcons } from './data'
 import { saveReading } from './diagnostics'
+import { priceExchange } from './exchange/overlay'
 import { type Found, findWindow, wholeFrame } from './find-window'
 import { priceRitual } from './ritual/overlay'
 import { priceRunes } from './runes/overlay'
@@ -14,7 +15,7 @@ import { loadConfig } from './settings'
 import { priceStash } from './stash/overlay'
 
 const NOTHING_OPEN = (withInventory: boolean) =>
-  `Stash Ninja: nothing to price on screen. Open a stash tab${withInventory ? ', your inventory' : ''}, the Ritual window or the Runeshape Combinations list, then press the hotkey.`
+  `Stash Ninja: nothing to price on screen. Open a stash tab${withInventory ? ', your inventory' : ''}, the Ritual window, the Runeshape Combinations list or the item list of the Currency Exchange, then press the hotkey.`
 
 async function getPrices(ctx: ScalpelPluginContext): Promise<Awaited<Session['prices']>> {
   const snap = await getSnapshot(ctx)
@@ -32,6 +33,8 @@ async function price(s: Session, found: Found): Promise<Report | null> {
       const report = await priceRunes(s, found.frame, found.part, found.list, !!found.otherwise)
       return report || !found.otherwise || !s.current() ? report : priceStash(s, found.frame, found.otherwise)
     }
+    case 'exchange':
+      return priceExchange(s, found.frame, found.tiles)
     case 'stash':
       return priceStash(s, found.frame, found.panels)
     case null:
