@@ -49,6 +49,17 @@ describe('renderFlips', () => {
     expect(svg).toContain('>?</text>')
     expect(svg).toContain('No exchange rates')
   })
+  it('says what to buy and sell for, and what is left of it', () => {
+    const svg = draw([item('Essence of Horror', 700, large)])
+    for (const text of ['Buy for', 'Sell for', 'Per item', '+75%', '+210 ex']) expect(svg).toContain(`>${text}</text>`)
+  })
+  it('keeps the list beside a window in the middle of the screen', () => {
+    // Its tiles from 975 to 1855 px, as at 1440p.
+    const items = [item('Essence of Ice', 975, small), item('Essence of Horror', 1568, large)]
+    const box = /data-summary="1" x="(\d+)" y="\d+" width="(\d+)"/.exec(draw(items))!
+    expect(Number(box[1])).toBeGreaterThanOrEqual(1855)
+    expect(Number(box[1]) + Number(box[2])).toBeLessThanOrEqual(2560)
+  })
   it('says that the rates are still coming', () => {
     expect(draw([item('Essence of Horror', 700, undefined)])).toContain('Looking up the rates')
   })

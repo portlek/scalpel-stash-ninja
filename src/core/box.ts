@@ -36,6 +36,8 @@ export interface BoxSection {
   /** At the right of the title. */
   total?: Run[]
   note?: string
+  /** What each column is, in small print above the rows. */
+  columns?: string[]
   rows: BoxRow[]
   /** Small print below the rows. */
   foot?: string[]
@@ -160,6 +162,7 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
   const rows = spec.sections.flatMap((s) => s.rows)
   const columns = Math.max(0, ...rows.map((r) => r.cells.length))
   const cols = Array.from({ length: columns }, (_, c) => Math.ceil(Math.max(0, ...rows.map((r) => (r.cells[c] ? width(r.cells[c].runs, size, r.cells[c].bold) : 0)))))
+  for (const s of spec.sections) if (s.rows.length) s.columns?.forEach((name, c) => (cols[c] = Math.max(cols[c], Math.ceil(measure(name, small, false)))))
   const flex = Math.max(0, rows[0]?.cells.findIndex((c) => c.flex) ?? 0)
   const inner = () => cols.reduce((a, b) => a + b, 0) + Math.max(0, columns - 1) * gap
   const caption = spec.busy ?? spec.caption
@@ -181,8 +184,9 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
   if (columns) cols[flex] = Math.max(size * 3, cols[flex] + w - inner())
 
   const head = Math.round(pad * 0.9 + large * 1.1 + small * 1.7 + size * 0.7)
+  const headed = Math.round(small * 1.9)
   const sectionHeight = (s: BoxSection) =>
-    Math.round(large * 1.6) + (s.note ? Math.round(small * 1.6) : 0) + s.rows.length * line + (s.foot ?? []).length * Math.round(small * 1.55) + (s.rows.length ? Math.round(size * 0.3) : 0)
+    Math.round(large * 1.6) + (s.note ? Math.round(small * 1.6) : 0) + (s.columns && s.rows.length ? headed : 0) + s.rows.length * line + (s.foot ?? []).length * Math.round(small * 1.55) + (s.rows.length ? Math.round(size * 0.3) : 0)
   const between = Math.round(size * 1.1)
   const h = head + spec.sections.reduce((sum, s) => sum + sectionHeight(s), 0) + (spec.sections.length - 1) * between + Math.round(pad * 0.95)
 
@@ -217,6 +221,16 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
     if (s.note) {
       out.push(`<text x="${left}" y="${top + Math.round(small * 0.9)}" font-family="${FONT}" font-size="${small}" fill="${COLOR.dim}">${esc(s.note)}</text>`)
       top += Math.round(small * 1.6)
+    }
+    if (s.columns && s.rows.length) {
+      let at = left
+      const base = top + Math.round(small * 1.3)
+      s.columns.forEach((name, c) => {
+        const start = s.rows[0].cells[c]?.right ? at + cols[c] - measure(name, small, false) : at
+        at += cols[c] + gap
+        if (name) out.push(`<text x="${start.toFixed(1)}" y="${base}" font-family="${FONT}" font-size="${small}" fill="${GOLD}">${esc(name)}</text>`)
+      })
+      top += headed
     }
     const edge = Math.round(size * 0.45)
     s.rows.forEach((r, n) => {

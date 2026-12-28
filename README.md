@@ -67,12 +67,12 @@ On Linux, Scalpel does not find the game's config file inside the Proton prefix,
 
 ## Currency Exchange
 
-![The list of essences with the difference between the markets of each, and the best flips](docs/example-exchange.v1.webp)
+![The list of essences with the difference between the markets of each, and the best flips](docs/example-exchange.v2.webp)
 
 With the list of items open (**I Want** or **I Have**), any category or search:
 
-- Many items are cheaper in one currency than in another. Each tile shows where the item is cheapest and where it is dearest, `277 ex → 1.31 div`, and the difference in percent.
-- The box lists the **best flips** on screen, by what they could bring in an hour (difference times volume), with the divines per hour that go through the slower of the two markets. **Hover a row** to outline the item.
+- Many items are cheaper in one currency than in another. `277 ex → 1.31 div` and `+67%` on a tile mean: buy the item for 277 exalted, sell it for 1.31 divine, and you have 67% more than you paid.
+- The box lists the **best flips** on screen: what to **buy for** and **sell for**, the profit in percent and per item, and the divines per hour (`div/h`) that go through the slower of the two markets. First comes what could bring in the most in an hour (profit times volume). **Hover a row** to outline the item.
 - Items without two busy markets (5 divines an hour) show just their price: a few odd trades make the rates there.
 - Scrolled or changed the category? Press the hotkey twice to read it again.
 

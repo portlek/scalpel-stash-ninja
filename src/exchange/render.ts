@@ -90,14 +90,16 @@ function renderList(items: Item[], width: number, height: number, measure: Measu
     sections: [
       {
         title: 'Best flips',
+        note: 'Buy it with one currency, sell it for the other.',
+        columns: ['Profit', 'Item', 'Buy for', 'Sell for', 'Per item', 'div/h'],
         rows: best.slice(0, TOP).map(({ tile, match, flip }) => ({
           cells: [
             { runs: [marginText(flip.margin)], color: marginColor(flip), bold: true, right: true },
             { runs: [match.name], flex: true },
             { runs: quote(flip.buy), right: true },
-            { runs: [{ dim: '→' }] },
             { runs: quote(flip.sell), right: true },
-            { runs: [{ dim: `${Math.round(flip.volume)} div/h` }], right: true },
+            { runs: [`+${formatValue(o.book, flip.sell.value - flip.buy.value, o.currency)}`], color: marginColor(flip), right: true },
+            { runs: [{ dim: String(Math.round(flip.volume)) }], right: true },
           ],
           marks: [tile.box],
           share: gain(flip) / gain(best[0].flip),
@@ -116,5 +118,8 @@ function renderList(items: Item[], width: number, height: number, measure: Measu
     x: right + w <= width ? right : left - w >= 0 ? left - w : Math.max(0, left),
     y: Math.max(0, Math.min(Math.min(...boxes.map((b) => b.y)), height - h)),
   })
-  return drawBox(spec, place, { size: Math.max(11, Math.round(height * 0.0125)), measure, icons: o.icons ?? {} })
+  const size = Math.max(11, Math.round(height * 0.0125))
+  // Smaller letters rather than a list over the items, unless there is hardly any room.
+  const room = Math.max(width - right, left)
+  return drawBox(spec, place, { size, measure, icons: o.icons ?? {}, ...(room > size * 30 && { maxWidth: Math.floor(room), minSize: Math.max(10, Math.round(height * 0.0098)) }) })
 }

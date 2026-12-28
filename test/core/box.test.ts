@@ -51,4 +51,12 @@ describe('drawBox', () => {
     expect(svg).toContain('data-busy="1"')
     expect(svg).not.toContain('1 div = 350 ex')
   })
+  it('names the columns above the rows, when there are any', () => {
+    const [section] = spec.sections
+    const box = (rows: typeof section.rows) =>
+      drawBox({ ...spec, sections: [{ ...section, columns: ['Worth of the whole stack', 'Item'], rows }] }, () => ({ x: 0, y: 0 }), { size: 16, measure: roughMeasure, icons: {} })
+    expect(box(section.rows)).toContain('>Worth of the whole stack</text>')
+    expect(box(section.rows)).toContain('>Item</text>')
+    expect(box([])).not.toContain('>Item</text>')
+  })
 })
