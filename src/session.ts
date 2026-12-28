@@ -25,6 +25,8 @@ export interface Session {
   clear(): void
   /** Replaces everything drawn with an SVG in px of a picture with `scale` px per CSS px. */
   showSvg(markup: string, scale: number): SVGSVGElement
+  /** Says what is being done, until the prices are there. */
+  busy(text: string): Promise<void>
   /** Adds a warning near the top left. */
   warn(text: string): void
 }

@@ -5,7 +5,7 @@ import { currencyIcons } from '../core/currency-icons'
 import { canvasMeasure } from '../core/draw'
 import { wireHover } from '../core/hover'
 import type { Box } from '../core/image'
-import { lineOcr } from '../core/ocr'
+import { lineOcr, LOADING_OCR } from '../core/ocr'
 import { lookUpPairs } from '../core/pairs'
 import { ms, type Report, type Session } from '../session'
 import { bestFlip, flipText, marginText } from './flips'
@@ -34,8 +34,7 @@ export async function priceExchange(s: Session, first: Frame, tiles: Box[]): Pro
   if (!s.current()) return null
   const { img, scale } = frame
   const measure = canvasMeasure()
-  // The names take a second, and the first time a download.
-  if (!lineOcr.started) s.warn('Stash Ninja: loading OCR')
+  await s.busy(lineOcr.ready ? 'Reading the items…' : LOADING_OCR)
   const read: Tile[] = await readTiles(img, boxes, await lineOcr.get())
   const reading = performance.now() - start
   const { book, about } = await s.prices
@@ -52,6 +51,7 @@ export async function priceExchange(s: Session, first: Frame, tiles: Box[]): Pro
     wireHover(s.ctx, s.showSvg(renderFlips(items, img.width, img.height, measure, opt), scale), scale)
   }
   draw()
+  await s.busy('Looking up the rates…')
   let drawn = performance.now()
   await lookUpPairs(
     items.flatMap((i) => (i.match ? [i.match.name] : [])),

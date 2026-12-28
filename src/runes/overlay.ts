@@ -4,7 +4,7 @@ import type { Frame } from '../core/capture'
 import { currencyIcons } from '../core/currency-icons'
 import { canvasMeasure } from '../core/draw'
 import type { Rgba } from '../core/image'
-import { lineOcr as ocr } from '../core/ocr'
+import { lineOcr as ocr, LOADING_OCR } from '../core/ocr'
 import { busiestPairs } from '../core/pairs'
 import { ms, type Report, type Session } from '../session'
 import { type Label, matchedNames, priceLabels, renderSvg } from './labels'
@@ -32,7 +32,8 @@ export async function priceRunes(s: Session, first: Frame, part: Rgba, list: Lis
     s.showSvg(renderSvg(labels, width, img.height, measure, caption, currencyIcons(s.ctx.getPoeVersion())), scale)
 
   // Rows come from pixel colours alone: mark them at once while OCR runs.
-  if (!doubtful) draw(rows.map((row) => ({ row, text: ocr.started ? '…' : 'loading OCR', tone: 'pending' })))
+  if (!doubtful) draw(rows.map((row) => ({ row, text: '…', tone: 'pending' })))
+  await s.busy(ocr.ready ? 'Reading the rewards…' : LOADING_OCR)
   const readings = await readRewards(img, await ocr.get(), { rows, gain })
   const { book, about } = await s.prices
   const names = matchedNames(readings, book)

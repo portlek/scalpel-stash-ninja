@@ -5,6 +5,7 @@ import { openCapture } from './core/capture'
 import { COLOR, el, TOAST } from './core/draw'
 import { getSnapshot, priceBook } from './core/prices'
 import { ShiftMemory } from './core/shift'
+import { mountStatus, painted } from './core/status'
 import { stashIcons } from './data'
 import { saveReading } from './diagnostics'
 import { priceExchange } from './exchange/overlay'
@@ -30,7 +31,7 @@ async function getPrices(ctx: ScalpelPluginContext): Promise<Awaited<Session['pr
 async function price(s: Session, found: Found): Promise<Report | null> {
   switch (found.window) {
     case 'ritual':
-      return priceRitual(s, found.frame, found.grid)
+      return priceRitual(s, found.frame)
     case 'runes': {
       const report = await priceRunes(s, found.frame, found.part, found.list, !!found.otherwise)
       return report || !found.otherwise || !s.current() ? report : priceStash(s, found.frame, found.otherwise)
@@ -48,6 +49,7 @@ async function price(s: Session, found: Found): Promise<Report | null> {
 export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement): () => void {
   const layer = el('position:absolute;inset:0;pointer-events:none')
   container.appendChild(layer)
+  const status = mountStatus(container)
   const shift = new ShiftMemory(ctx.storage)
   let run = 0
 
@@ -80,25 +82,38 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     const prices = getPrices(ctx)
     // Awaited by the readers; an error before that is not an unhandled one.
     prices.catch(() => undefined)
-    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+    status.show('Looking for an open window…')
+    await painted()
     const cfg = await loadConfig(ctx)
     const start = performance.now()
     const capture = openCapture(ctx, current)
     try {
       const found = await findWindow(capture, stashIcons(), cfg.inventory, await shift.get())
-      if (!found || !current()) return // PoE is not focused, or the overlay was closed
-      const looking = performance.now() - start
-      const report = await price({ ctx, cfg, capture, shift, layer, prices, current, clear, showSvg, warn }, found)
-      if (!report) {
-        if (current()) clear()
+      if (!current()) return // the overlay was closed
+      if (!found) {
+        warn('Stash Ninja: no picture of the game. Click into the game and press the hotkey again.')
         return
       }
+      const looking = performance.now() - start
+      const busy = async (text: string) => {
+        if (current()) status.show(text)
+        await painted()
+      }
+      const report = await price({ ctx, cfg, capture, shift, layer, prices, current, clear, showSvg, busy, warn }, found)
+      if (!report) {
+        if (!current()) return
+        clear()
+        warn('Stash Ninja: the window could not be read. Press the hotkey again.')
+        return
+      }
+      if (current()) status.hide()
       const { width, height } = report.frame.img
       const log = [`${found.window ?? 'nothing'} in ${width}x${height}, found in ${ms(looking)}, shown after ${ms(performance.now() - start)}`, await gameSettingsLine(ctx), ...report.log]
       ctx.log(`stash ninja: ${log.join('\n')}`)
       await saveReading(ctx, log, report.frame.img, report.areas).catch((e) => ctx.log('stash ninja: reading not saved', e))
     } finally {
       capture.close()
+      if (current()) status.hide()
     }
   }
 
@@ -107,6 +122,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     void refresh(id).catch((e) => {
       ctx.log('stash ninja: failed', e)
       if (id !== run) return
+      status.hide()
       clear()
       warn('Stash Ninja: something went wrong (see the Scalpel log)')
     })
@@ -117,6 +133,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     if (visible) start()
     else {
       run++
+      status.hide()
       clear()
     }
   })
@@ -125,5 +142,6 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     off()
     clear()
     layer.remove()
+    status.remove()
   }
 }

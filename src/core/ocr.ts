@@ -64,9 +64,8 @@ export class LazyOcr {
     private readonly most: number,
   ) {}
 
-  get started(): boolean {
-    return this.pool !== null
-  }
+  /** Whether it is loaded: the first time that is a download. */
+  ready = false
 
   get(): Promise<Ocr> {
     if (!this.pool) {
@@ -78,11 +77,17 @@ export class LazyOcr {
           return tesseractOcr(worker, toCanvas)
         }),
       ).then(ocrPool)
-      this.pool.catch(() => (this.pool = null))
+      this.pool.then(
+        () => (this.ready = true),
+        () => (this.pool = null),
+      )
     }
     return this.pool
   }
 }
+
+/** Shown while an engine is not ready yet. */
+export const LOADING_OCR = 'Loading the text reader… (the first time it is downloaded)'
 
 /** For lines of text, in every window that has some. */
 export const lineOcr = new LazyOcr(LINE_PARAMS, 3)

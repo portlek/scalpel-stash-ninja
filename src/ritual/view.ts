@@ -2,7 +2,7 @@
  *  between the Ritual window and the inventory, as one SVG in frame px. */
 
 import { type BoxSpec, captionOf, drawBox, type Icons, money } from '../core/box'
-import { COLOR, el, type Measure, plate, svg, TOAST } from '../core/draw'
+import { COLOR, type Measure, plate, svg } from '../core/draw'
 import { type Currency, formatValue, type PriceBook } from '../core/prices'
 import { type Grid, COLS } from './grid'
 import { label } from './label'
@@ -15,17 +15,6 @@ const INVENTORY = 886 / 1440
 const FRAME = 52 / 1440
 /** Rows listed at most, in both lists; the rest are added up in one line. */
 const ROWS_SHOWN = 20
-
-/** Shown while the window is read, above its title, which the reading does not
- *  look at: a capture may include it. `center` is the window's middle in CSS px. */
-export function drawPending(layer: HTMLElement, center: number): void {
-  const box = el(`position:absolute;left:${center}px;top:9%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;white-space:nowrap;color:${COLOR.rich};${TOAST}`)
-  const spinner = el(`width:12px;height:12px;border-radius:50%;border:2px solid rgba(255,211,107,0.25);border-top-color:${COLOR.rich}`)
-  // Runs on the compositor, so it keeps turning while the reading is busy.
-  spinner.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], { duration: 700, iterations: Infinity })
-  box.append(spinner, el('', 'Reading the rewards…'))
-  layer.append(box)
-}
 
 export interface ViewOptions {
   /** The frame's size in px. */

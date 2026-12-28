@@ -36,6 +36,7 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
   void ocr.get().catch(() => undefined)
   const read: Ocr = (digits) => ocr.get().then((r) => r(digits))
 
+  await s.busy('Pricing the items…')
   const { book, about } = await s.prices
   const start = performance.now()
   const log: string[] = panels.note ? [panels.note] : []

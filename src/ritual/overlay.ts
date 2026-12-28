@@ -7,11 +7,11 @@ import { wireHover } from '../core/hover'
 import { digitTemplates, ritualIcons } from '../data'
 import { ms, type Report, type Session } from '../session'
 import { readRitualFilter } from './filter'
-import { cellBox, COLS, type Grid, ROWS } from './grid'
+import { cellBox, COLS, ROWS } from './grid'
 import type { Reward } from './rewards'
 import { steadyReading } from './steady'
 import { RitualReader } from './tone'
-import { drawPending, renderRitual } from './view'
+import { renderRitual } from './view'
 
 export const FILTER_WARNING =
   'Your item filter is applied to the Ritual window: rewards it hides are greyed out, and some cannot be priced exactly. ' +
@@ -25,13 +25,11 @@ function describe(r: Reward): string {
   return `${r.col},${r.row} ${r.w}x${r.h}${r.unique ? ' unique' : ''}${r.grey ? ' grey' : ''}${r.deferred ? ' deferred' : ''} ${r.count}x ${r.items.length ? '' : 'not recognised '}(${near.join(', ')})`
 }
 
-/** `first` shows the window, with its rewards in `grid`; more frames are taken
- *  until one is sure to show all of it. */
-export async function priceRitual(s: Session, first: Frame, grid: Grid): Promise<Report | null> {
+/** `first` shows the window; more frames are taken until one is sure to show
+ *  all of it. */
+export async function priceRitual(s: Session, first: Frame): Promise<Report | null> {
   const start = performance.now()
-  drawPending(s.layer, (grid.x + (COLS / 2) * grid.pitch) / first.scale)
-  // Painted before the reading keeps the page busy.
-  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+  await s.busy('Reading the rewards…')
   const filter = readRitualFilter(s.ctx)
   reader ??= new RitualReader(ritualIcons())
   const known = await s.shift.get()
