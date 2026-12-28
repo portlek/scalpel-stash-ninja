@@ -9,6 +9,8 @@ A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 th
 | [Runeshape Combinations](#runeshape-combinations) | a price beside every reward of the list |
 | [Currency Exchange](#currency-exchange), picking an item | what each item sells for in another currency, and the best flips |
 
+![The Ritual window with every reward priced, and the box that lists them](docs/example-ritual.v2.webp)
+
 Press the hotkey again, Esc, or click anywhere in the game to hide the prices.
 
 It replaces [Ritual Ninja](https://github.com/portlek/scalpel-ritual-ninja) and [Rune Price Checker](https://github.com/portlek/scalpel-expedition): remove or disable those two. Their settings are not taken over.
@@ -17,26 +19,29 @@ It replaces [Ritual Ninja](https://github.com/portlek/scalpel-ritual-ninja) and 
 
 It works in **any tab type**: normal and quad tabs as well as special (affinity) tabs, so an Abyss or Breach item in a plain tab is priced too, like in Exile UI's [Stash-Ninja](https://github.com/Lailloken/Exile-UI/wiki/Stash%E2%80%90Ninja). An open **inventory** is priced as well, with a total of its own, including the 20 extra slots of a Titan's Colossal Capacity.
 
-![A normal tab, the Verisium row hovered](docs/example-regular.v2.webp)
+![The runes tab and the inventory, each with its own total; a hovered row outlines its item](docs/example-inventory.v2.webp)
 
-![The currency tab and the inventory, each with its own total](docs/example-inventory.v1.webp)
+![A normal tab](docs/example-regular.v3.webp)
 
-![The essence tab](docs/example-essence.v2.webp)
+<details>
+<summary>More tabs: currency and essences</summary>
 
-![The runes tab](docs/example-runes.v1.webp)
+![The currency tab](docs/example-currency.v1.webp)
 
-<sub>The inventory picture is from the game; the others are drawn by the plugin's own code on test screenshots, with a saved Runes of Aldur price snapshot.</sub>
+![The essence tab](docs/example-essence.v3.webp)
+
+</details>
 
 - Each label is the **total** for the stack: the stack size times the price of one item. Stacks worth a divine or more are **gold**.
 - **Blue labels with ≥** are lower bounds: uncut gems share one icon across levels (and a few runes share one icon), so such a stack is valued at the cheapest item it can be. Greater and Perfect orbs share their base orb's icon too, but the tier mark in the cell's corner (II, III) tells them apart.
-- The box beside the stash has the tab total and the most valuable items in it, each item's stacks added up, and the same for the inventory below it. With only the inventory open, the box is beside that. The league the prices are for (the league selected in Scalpel) is at its top. **Hover a row** to outline that item's slots in the stash.
+- The box beside the stash has the tab total and the most valuable items in it, each item's stacks added up, and the same for the inventory below it. With only the inventory open, the box is beside that. At its top are the league the prices are for (the league selected in Scalpel) and what a divine is worth. **Hover a row** to outline that item's slots in the stash.
 - **?** marks items that are not traded on the currency exchange (gear, uniques...), that poe.ninja does not list, or that the plugin cannot tell apart with confidence; **–** marks recognised ones without a price. **Mark items without a price** turns both off.
 
 Every item poe.ninja tracks on PoE2's currency exchange: currency, fragments, Abyss, uncut and lineage gems, essences, soul cores, idols, runes, Verisium, Ritual, Expedition, Delirium and Breach items, the same categories Scalpel's Price Check uses. Other exchange items (Forgemarks, Wombgifts...) are recognised too and marked "–" when Scalpel's price data has no price for them.
 
 ## Ritual window
 
-![Every reward with its price, and the list of rewards to choose from and of deferred ones](docs/example-ritual.v1.webp)
+![The rewards to choose from and the deferred ones, each with a total](docs/example-ritual-deferred.v1.webp)
 
 - **The box** lists the rewards you can still choose, most valuable first, and below them the ones you already **deferred**, each with a total. Equal rewards are added up. **Hover a row** to outline its rewards in the window.
 - **Greyed-out rewards**, which cost more tribute than you have, are priced too: those are the ones to think of deferring.
@@ -62,6 +67,8 @@ On Linux, Scalpel does not find the game's config file inside the Proton prefix,
 
 ## Currency Exchange
 
+![The list of essences with the difference between the markets of each, and the best flips](docs/example-exchange.v1.webp)
+
 With the list of items open (**I Want** or **I Have**), any category or search:
 
 - Many items are cheaper in one currency than in another. Each tile shows where the item is cheapest and where it is dearest, `277 ex → 1.31 div`, and the difference in percent.
@@ -83,6 +90,8 @@ Everything is in the plugin's **Stash Ninja** tab in Scalpel:
 - **Last reading** (developer mode only): what the last run found and matched, and the window as the plugin captured it, with **Copy** and **Save** to attach it to a bug report. With HDR and similar settings the capture can look unlike a screenshot.
 
 Other changes apply the next time you open the overlay.
+
+<sub>The Runeshape Combinations picture is from the game. The others are game screenshots with the prices drawn by the plugin itself, as of 28 December 2026 in Conquerors of Wraeclast; what lies outside a cropped screenshot is black.</sub>
 
 ## Install
 
@@ -139,7 +148,7 @@ npm run install:scalpel  # build and copy into Scalpel's plugins folder, then re
 
 | Folder | What is in it |
 | --- | --- |
-| `src/core/` | what all windows share: capture, colours, icons and digits, OCR, prices, drawing, the hotkey |
+| `src/core/` | what all windows share: capture, colours, icons and digits, OCR, prices, the box and labels, the hotkey |
 | `src/stash/`, `src/ritual/`, `src/runes/`, `src/exchange/` | one window each: finding, reading and labelling it |
 | `src/panel/` | the plugin's tab in Scalpel |
 | `test/`, `testdata/` | the same folders again |
