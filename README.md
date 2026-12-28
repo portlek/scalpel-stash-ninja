@@ -1,10 +1,20 @@
 # Stash Ninja for Scalpel
 
-A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 that puts a poe.ninja price on every currency-exchange item in an open stash tab, with the tab's total beside the stash, like Exile UI's [Stash-Ninja](https://github.com/Lailloken/Exile-UI/wiki/Stash%E2%80%90Ninja).
+A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 that puts poe.ninja prices on what is on screen. **One hotkey** (Ctrl+R by default), and the plugin finds out which window is open:
 
-It works in **any tab type**: normal and quad tabs as well as special (affinity) tabs, so an Abyss or Breach item in a plain tab is priced too. An open **inventory** is priced as well, with a total of its own, including the 20 extra slots of a Titan's Colossal Capacity.
+| Window | What it shows |
+| --- | --- |
+| [Stash tab and inventory](#stash-and-inventory) | a price on every currency-exchange item, and the totals |
+| [Ritual window](#ritual-window) ("Favours") | a price on every reward, uniques included, and a list by value |
+| [Runeshape Combinations](#runeshape-combinations) | a price beside every reward of the list |
 
-Open a stash tab, your inventory or both, and press the hotkey:
+Press the hotkey again (or Esc) to hide the prices.
+
+It replaces [Ritual Ninja](https://github.com/portlek/scalpel-ritual-ninja) and [Rune Price Checker](https://github.com/portlek/scalpel-expedition): remove or disable those two. Their settings are not taken over.
+
+## Stash and inventory
+
+It works in **any tab type**: normal and quad tabs as well as special (affinity) tabs, so an Abyss or Breach item in a plain tab is priced too, like in Exile UI's [Stash-Ninja](https://github.com/Lailloken/Exile-UI/wiki/Stash%E2%80%90Ninja). An open **inventory** is priced as well, with a total of its own, including the 20 extra slots of a Titan's Colossal Capacity.
 
 ![A normal tab, the Verisium row hovered](docs/example-regular.v2.webp)
 
@@ -21,23 +31,46 @@ Open a stash tab, your inventory or both, and press the hotkey:
 - The box beside the stash has the tab total and the most valuable items in it, each item's stacks added up, and the same for the inventory below it. With only the inventory open, the box is beside that. The league the prices are for (the league selected in Scalpel) is at its top. **Hover a row** to outline that item's slots in the stash.
 - Items that are not traded on the currency exchange (gear, uniques...), that poe.ninja does not list, or that the plugin cannot tell apart with confidence get no label. Turn on **Mark items without a price** to see them with a ?.
 
-Press the hotkey again (or Esc) to hide the prices.
-
-## What gets priced
-
 Every item poe.ninja tracks on PoE2's currency exchange: currency, fragments, Abyss, uncut and lineage gems, essences, soul cores, idols, runes, Verisium, Ritual, Expedition, Delirium and Breach items, the same categories Scalpel's Price Check uses. Other exchange items (Forgemarks, Wombgifts...) are recognised too and marked "–" when Scalpel's price data has no price for them.
+
+## Ritual window
+
+![Every reward with its price, and the list of rewards to choose from and of deferred ones](docs/example-ritual.v1.webp)
+
+- **The box** lists the rewards you can still choose, most valuable first, and below them the ones you already **deferred**, each with a total. Equal rewards are added up. **Hover a row** to outline its rewards in the window.
+- **Greyed-out rewards**, which cost more tribute than you have, are priced too: those are the ones to think of deferring.
+- **Uniques** are priced on their plain base, not the Runemastered or Runeforged one, for an ordinary roll: a very good or bad one can be worth more or less.
+- **Blue** labels are a range: the picture fits several items with different prices. Items poe.ninja has no price for are left out of it.
+- `–` is a reward without a price on poe.ninja, `?` one that was not recognised (rares and other gear).
+
+The game can apply your **item filter** to the Ritual window. Rewards the filter hides are then greyed out, and without their colours some cannot be told apart. When the option is on, the plugin says so in its tab and in the overlay. PoE2 has no button for it: close the game, then set this in `Documents\My Games\Path of Exile 2\poe2_production_Config.ini`, under `[UI]`:
+
+```ini
+apply_item_filter_to_ritual=false
+```
+
+On Linux, Scalpel does not find the game's config file inside the Proton prefix, so the plugin cannot check the option there.
+
+## Runeshape Combinations
+
+![The list with the price of every reward](docs/example-runeshape.v1.webp)
+
+- Each label is the **total** for the row: the stack size ("6x") times the price of one item. The smaller number after it is the price of one item.
+- The league the prices are for is written above the first label.
+- The most valuable reward is **green**. A reward poe.ninja does not track, or one the plugin could not read, shows **???** in orange.
 
 ## Settings
 
 Everything is in the plugin's **Stash Ninja** tab in Scalpel:
 
-- **Hotkey:** click the field and press a key to bind the overlay (the same binding as **Toggle Stash Ninja** in Settings → Macros).
-- **Currency:** Exalted Orb, Chaos Orb, Divine Orb, or **Auto** (the default): divines for stacks worth a divine or more, exalted orbs for the rest.
-- **Hide stacks worth less than** a number of exalted orbs, to keep the labels to what matters.
-- **Price the inventory too**, **Show the totals** and **Mark items without a price** can be turned on or off.
-- **Last reading** (developer mode only): what the last run found and matched, and the stash and inventory as the plugin captured them, with **Copy** and **Save** to attach it to a bug report. With HDR and similar settings the capture can look unlike a screenshot.
+- **Hotkey:** Ctrl+R, unless you already use that key in Scalpel: then click the field and press another one (the same binding as **Toggle Stash Ninja** in Settings → Macros).
+- **Currency:** Exalted Orb, Chaos Orb, Divine Orb, or **Auto** (the default): divines from one divine up, exalted orbs below. On the Runeshape Combinations list, Auto shows each reward in the currency it trades in most on poe.ninja's exchange.
+- **Hide the prices when clicking in game** (off by default). Scalpel takes this setting when it starts, so restart Scalpel after changing it.
+- **Stash and inventory:** hide stacks worth less than a number of exalted orbs, price the inventory too, show the totals, mark items without a price.
+- **Runeshape Combinations:** show the price of one item, highlight the most valuable reward.
+- **Last reading** (developer mode only): what the last run found and matched, and the window as the plugin captured it, with **Copy** and **Save** to attach it to a bug report. With HDR and similar settings the capture can look unlike a screenshot.
 
-Changes apply the next time you open the overlay.
+Other changes apply the next time you open the overlay.
 
 ## Install
 
@@ -45,7 +78,7 @@ Until it is listed in Scalpel's registry, sideload it:
 
 1. Download `plugin.js` and `manifest.json` from [Releases](https://github.com/portlek/scalpel-stash-ninja/releases).
 2. In Scalpel: Settings → Developer → Developer mode → **Load unpacked plugin...**, and pick the folder with both files.
-3. Open the **Stash Ninja** tab and set a hotkey.
+3. Open a window the plugin knows and press Ctrl+R. If nothing happens, see the hotkey in the **Stash Ninja** tab.
 
 To build it yourself: `npm install`, then `npm run build` (writes `dist/plugin.js` and `dist/manifest.json`).
 
@@ -53,16 +86,31 @@ Needs Scalpel 1.0.7 or newer on Windows. The game must run windowed or windowed 
 
 ## How it works
 
-Pressing the hotkey takes one picture of the game window. It sends nothing to the game: no key presses, no mouse movement, no item copying.
+Pressing the hotkey takes pictures of the game window. It sends nothing to the game: no key presses, no mouse movement, no item copying.
 
-1. **Finding items.** PoE paints a flat navy background behind every item in a stash, whatever the tab type, and nowhere else in the stash panel. The navy areas are the items. Cells whose icon splits the navy into pieces are put back together on the tab's grid. The inventory's grid is always in the same place; the lines between its cells tell whether it is open, and where a Titan's extra slots are (`src/inventory.ts`).
-2. **Recognising them.** Each cell is shrunk to a 16×16 colour signature and compared with the signatures of every exchange item's icon (`src/data/icons.json`, built from poe.ninja's item list). A match must be close and clearly better than the runner-up. Runes, soul cores and essences of one family share most of their picture, so for those the cell is also compared on just the pixels where the two closest icons differ (a rune's glyph, an essence's tint). Otherwise the cell gets no price. With HDR on, the capture shows everything several times too bright and clips the rest to white: how bright is read off the item background, and the icons are brightened and clipped the same way before comparing (`src/hdr.ts`). Greater and Perfect orbs share their base orb's icon: the bars of the tier mark in the bottom-right corner (II, III) pick the tier.
-3. **Stack sizes.** The white, outlined digits in the cell's corner are cut out from the icon and read with [tesseract.js](https://github.com/naptha/tesseract.js). A reading is trusted when it has as many digits as there are digit shapes; otherwise each digit is read on its own.
-4. **Prices** come from the poe.ninja snapshot Scalpel already keeps for Price Check, for the league selected in Scalpel. The labels are drawn on Scalpel's click-through annotation overlay.
+**Which window** is open is told from the picture alone (`src/find-window.ts`): the lines of the Ritual window's grid, the item background of a stash, the parchment plates of the runes list.
+
+**Stash and inventory** (`src/stash/`)
+
+1. **Finding items.** PoE paints a flat navy background behind every item in a stash, whatever the tab type, and nowhere else in the stash panel. The navy areas are the items. Cells whose icon splits the navy into pieces are put back together on the tab's grid. The inventory's grid is always in the same place; the lines between its cells tell whether it is open, and where a Titan's extra slots are.
+2. **Recognising them.** Each cell is shrunk to a 16×16 colour signature and compared with the signatures of every exchange item's icon (`src/data/icons.json`). A match must be close and clearly better than the runner-up. Runes, soul cores and essences of one family share most of their picture, so for those the cell is also compared on just the pixels where the two closest icons differ (a rune's glyph, an essence's tint). Greater and Perfect orbs share their base orb's icon: the bars of the tier mark in the bottom-right corner (II, III) pick the tier.
+3. **Stack sizes.** The white, outlined digits in the cell's corner are cut out from the icon and compared with the game's digits (`src/data/digits.json`), or read with [tesseract.js](https://github.com/naptha/tesseract.js) where that is unclear.
+
+**Ritual window** (`src/ritual/`): the window is captured until two frames show the same, since a frame can be half updated. The game fills the grid column by column, so the first cell not taken yet is the top left of a reward. Each reward is compared with the icons of every exchange item and unique of a size that fits there; greyed-out ones by their shapes. Deferred ones carry an emblem in their bottom right corner.
+
+**Runeshape Combinations** (`src/runes/`): the rows are found by colour, light plates on the darker page, which works at any window size or UI scale. tesseract.js reads each row's text; names are matched to poe.ninja's list with a small tolerance for slips (item levels must match exactly).
+
+**HDR and other colours** (`src/core/tone.ts`): with HDR on, the capture shows everything several times too bright and clips the rest to white. There is nothing to set for it: the plugin finds how much brighter the picture is and takes that back, in every window. Darker and washed-out pictures work too. What stays unclear gets no price rather than a wrong one.
+
+**Prices** come from the poe.ninja snapshot Scalpel already keeps for Price Check, for the league selected in Scalpel. The labels are drawn on Scalpel's click-through annotation overlay.
 
 PoE2 has no stash API for third-party tools (GGG's account stash endpoints are PoE1 only), which is why the stash is read from the screen.
 
 The first run downloads the OCR engine and English data (a few MB) from jsDelivr; they are cached after that. Screenshots never leave your machine.
+
+## Something not recognised?
+
+Please open an issue with the picture and the text of **Last reading** (turn on developer mode in Scalpel's settings, then press **Save** and **Copy** in the plugin's tab). A screenshot can look right where the capture does not.
 
 ## Development
 
@@ -71,12 +119,20 @@ npm install
 npm test                 # logic tests + end-to-end runs on the testdata/ screenshots
 npm run typecheck
 npm run icons            # rebuild src/data/icons.json from the trade site and poe.ninja (Node 23.6+)
-npm run install:scalpel  # build and copy into %APPDATA%\Scalpel\plugins, then restart Scalpel
+npm run digits           # rebuild src/data/digits.json from the stash screenshots
+npm run install:scalpel  # build and copy into Scalpel's plugins folder, then restart Scalpel
 ```
 
-`npm test` writes the screenshots with the labels drawn on them, and a log per image, to `test-output/`. `testdata/prices.json` is a saved poe.ninja snapshot in Scalpel's price format.
+| Folder | What is in it |
+| --- | --- |
+| `src/core/` | what all windows share: capture, colours, icons and digits, OCR, prices, drawing, the hotkey |
+| `src/stash/`, `src/ritual/`, `src/runes/` | one window each: finding, reading and labelling it |
+| `src/panel/` | the plugin's tab in Scalpel |
+| `test/`, `testdata/` | the same folders again |
 
-Re-run `npm run icons` when a league adds exchange items: it reads every softcore league poe.ninja lists and the trade site's exchange items, so items of the new league and the old ones are both covered. The icons come from the trade site's static data, the PoE CDN pictures the game draws; poe.ninja's own pictures are a fallback.
+`npm test` writes the screenshots with the labels drawn on them, and a log per image, to `test-output/`. `testdata/prices.json` is a saved poe.ninja snapshot in Scalpel's price format. `SHIFTS` in `test/support.ts` lists the colour changes every window is tested with.
+
+Re-run `npm run icons` when a league adds items: it reads every softcore league poe.ninja lists and the trade site's exchange items. The few items the game draws unlike either picture are in `scripts/pictures/`.
 
 ## License
 
