@@ -46,7 +46,7 @@ function GeneralCard({ cfg, set, clickDismiss }: CardProps & { clickDismiss: boo
           onChange={(dismissOnClick) => set({ dismissOnClick })}
           title="Hide the prices when clicking in game"
           note={
-            cfg.dismissOnClick === clickDismiss ? 'As Esc does.' : <span style={{ color: COLOR.warn }}>Restart Scalpel to apply this change.</span>
+            cfg.dismissOnClick === clickDismiss ? 'In every window. Turn it off to keep them up while you move items; the hotkey and Esc still hide them.' : <span style={{ color: COLOR.warn }}>Restart Scalpel to apply this change.</span>
           }
         />
       </div>

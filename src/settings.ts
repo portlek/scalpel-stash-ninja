@@ -5,7 +5,8 @@ import { CURRENCIES, type Currency } from './core/prices'
 export interface Config {
   /** The currency prices are shown in. */
   currency: Currency
-  /** Close the overlay when clicking anywhere in the game. */
+  /** Close the overlay when clicking anywhere in the game. Scalpel takes this
+   *  for the whole overlay, so it cannot differ between the windows. */
   dismissOnClick: boolean
 
   // Stash and inventory
@@ -27,7 +28,7 @@ export interface Config {
 
 export const DEFAULT_CONFIG: Config = {
   currency: 'auto',
-  dismissOnClick: false,
+  dismissOnClick: true,
   minLabel: 0,
   showUnknown: false,
   showSummary: true,
