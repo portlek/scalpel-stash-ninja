@@ -1,6 +1,9 @@
 /** Prices the rewards in the Ritual window. */
 
 import type { Frame } from '../core/capture'
+import { currencyIcons } from '../core/currency-icons'
+import { canvasMeasure } from '../core/draw'
+import { wireHover } from '../core/hover'
 import { digitTemplates, ritualIcons } from '../data'
 import { ms, type Report, type Session } from '../session'
 import { readRitualFilter } from './filter'
@@ -8,7 +11,7 @@ import { cellBox, COLS, type Grid, ROWS } from './grid'
 import type { Reward } from './rewards'
 import { steadyReading } from './steady'
 import { RitualReader } from './tone'
-import { drawLabels, drawPending, drawSummary } from './view'
+import { drawPending, renderRitual } from './view'
 
 export const FILTER_WARNING =
   'Your item filter is applied to the Ritual window: rewards it hides are greyed out, and some cannot be priced exactly. ' +
@@ -55,12 +58,10 @@ export async function priceRitual(s: Session, first: Frame, grid: Grid): Promise
   if (!got?.read || !s.current()) return null
   const { read, tries, frame } = got
   const { img, scale } = frame
-  const view = { scale, width: img.width, height: img.height, book, currency: s.cfg.currency, caption: s.ctx.getLeague() }
-  s.clear()
-  drawLabels(s.layer, read.rewards, view)
-  const box = drawSummary(s.layer, read.rewards, read.grid, view)
-  // The overlay leaves the mouse to the game everywhere but over the list.
-  if (box) s.ctx.setInteractiveRegion({ x: box.x, y: box.y, width: box.w, height: box.h })
+  const svg = renderRitual(read.rewards, read.grid, {
+    width: img.width, height: img.height, book, currency: s.cfg.currency, caption: s.ctx.getLeague(), measure: canvasMeasure(), icons: currencyIcons(s.ctx.getPoeVersion()),
+  })
+  wireHover(s.ctx, s.showSvg(svg, scale), scale)
   if (state === 'on') s.warn(FILTER_WARNING)
   if (by.gain) void s.shift.set(by.gain === 1 ? null : { gain: by.gain }).catch(() => undefined)
   const log = [

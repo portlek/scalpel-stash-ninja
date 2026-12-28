@@ -1,6 +1,7 @@
 /** Prices the open stash tab and inventory. */
 
 import type { Frame } from '../core/capture'
+import { currencyIcons } from '../core/currency-icons'
 import { canvasMeasure } from '../core/draw'
 import { wireHover } from '../core/hover'
 import type { Box, Rgba } from '../core/image'
@@ -54,6 +55,7 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
       minLabel: cfg.minLabel * (book.rates.exalted ?? 1),
       showUnknown: cfg.showUnknown,
       showSummary: cfg.showSummary,
+      icons: currencyIcons(s.ctx.getPoeVersion()),
       caption: s.ctx.getLeague(),
       panelRight: stashRight(width, height),
     }),

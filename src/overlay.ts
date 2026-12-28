@@ -2,7 +2,7 @@
 
 import type { ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import { openCapture } from './core/capture'
-import { COLOR, el, FONT } from './core/draw'
+import { COLOR, el, TOAST } from './core/draw'
 import { getSnapshot, priceBook } from './core/prices'
 import { ShiftMemory } from './core/shift'
 import { stashIcons } from './data'
@@ -57,13 +57,7 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
   }
 
   const warn = (text: string) => {
-    layer.append(
-      el(
-        `position:absolute;left:4%;top:12%;max-width:420px;padding:6px 10px;border-radius:4px;background:rgba(14,14,16,0.9);` +
-          `border:1px solid ${COLOR.warn};color:${COLOR.warn};font:600 14px/1.4 ${FONT}`,
-        text,
-      ),
-    )
+    layer.append(el(`position:absolute;left:4%;top:12%;max-width:420px;color:${COLOR.warn};${TOAST}`, text))
   }
 
   const showSvg = (markup: string, scale: number) => {

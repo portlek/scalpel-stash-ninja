@@ -53,6 +53,7 @@ export function bestFlip(pairs: readonly Pair[], book: PriceBook): Flip | null {
 }
 
 /** With three digits below 0.1 too: "0.047 div", for what sells by the dozen. */
-export const quoteText = ({ amount, unit }: Quote) => `${amount < 0.1 ? Number(amount.toPrecision(2)) : formatAmount(amount)} ${UNIT_SHORT[unit]}`
+export const amountText = ({ amount }: Quote) => (amount < 0.1 ? String(Number(amount.toPrecision(2))) : formatAmount(amount))
+export const quoteText = (q: Quote) => `${amountText(q)} ${UNIT_SHORT[q.unit]}`
 export const flipText = (f: Flip) => `${quoteText(f.buy)} → ${quoteText(f.sell)}`
 export const marginText = (margin: number) => `+${Math.round(margin * 100)}%`

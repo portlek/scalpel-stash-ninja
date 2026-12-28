@@ -1,15 +1,20 @@
 /** What the overlays of all windows are drawn with: HTML in CSS px, or SVG in frame px. */
 
+import type { Box } from './image'
+
 export const FONT = "'Segoe UI', Arial, sans-serif"
 
+/** Headings: the nearest to the game's own letters that every PC has. */
+export const TITLE_FONT = "'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif"
+
 export const COLOR = {
-  text: '#e8e6e3',
+  text: '#ece5d8',
   /** Worth a divine or more. */
   rich: '#ffd36b',
   /** The picture fits several items: a lower bound, or a range. */
   guess: '#8fc7ff',
   warn: '#ff9a3c',
-  dim: '#9aa0a8',
+  dim: '#a59c8c',
   pending: '#8a8f98',
 }
 
@@ -19,6 +24,11 @@ export function el(style: string, text = ''): HTMLDivElement {
   div.textContent = text
   return div
 }
+
+/** CSS of a short message over the game, framed as the box is (box.ts). */
+export const TOAST =
+  'padding:9px 14px;background:linear-gradient(#211b14,#0c0a08);border:2px solid #9a7a42;outline:1px solid rgba(201,164,92,0.35);outline-offset:-6px;' +
+  `box-shadow:0 0 0 2px rgba(0,0,0,0.5);font:600 14px/1.4 ${FONT}`
 
 /** Text width in px for a font size and weight. */
 export type Measure = (text: string, size: number, bold: boolean) => number
@@ -39,4 +49,14 @@ export const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 export function svg(width: number, height: number, parts: string[]): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${parts.join('')}</svg>`
+}
+
+/** A price on an item: a dark plate `box` with `text` in its middle, edged in
+ *  gold where it is worth a divine or more. */
+export function plate({ x, y, w, h }: Box, text: string, size: number, color: string): string {
+  const edge = color === COLOR.rich ? 'rgba(255,211,107,0.6)' : color === COLOR.guess ? 'rgba(143,199,255,0.45)' : 'rgba(255,240,210,0.16)'
+  return (
+    `<rect x="${(x + 0.5).toFixed(1)}" y="${(y + 0.5).toFixed(1)}" width="${(w - 1).toFixed(1)}" height="${(h - 1).toFixed(1)}" rx="${Math.round(size * 0.2)}" fill="rgba(12,10,8,0.86)" stroke="${edge}" stroke-width="1"/>` +
+    `<text x="${(x + w / 2).toFixed(1)}" y="${(y + h / 2 + size * 0.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${size}" font-weight="700" fill="${color}">${esc(text)}</text>`
+  )
 }

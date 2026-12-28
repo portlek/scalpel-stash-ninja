@@ -87,8 +87,8 @@ describe('stash and inventory', () => {
     expect(stash).toContain('2x Betrayal of Aldur')
     expect(stash).toContain('5x Ire of Aldur')
     const svg = await draw(both, p, 'inventory-both')
-    expect(svg).toMatch(/>Stash ≥ [^<]+ div</)
-    expect(svg).toMatch(/>Inventory [^<]+ div</)
+    expect(svg).toMatch(/>Stash<.*?>≥ [^<]+<.*?>div</)
+    expect(svg).toMatch(/>Inventory<.*?>[\d.]+<.*?>div</)
   }, 60_000)
 
   it("reads a Titan's extra cells, wherever the block's frame puts them", async () => {
@@ -109,7 +109,7 @@ describe('stash and inventory', () => {
     const img = only((x) => !inStash(x))
     const p = findPanels(img, icons, true)
     expect(count(p)).toEqual([0, 16])
-    expect(await draw(img, p, 'inventory-only')).not.toContain('>Stash ≥')
+    expect(await draw(img, p, 'inventory-only')).not.toContain('>Stash<')
   }, 60_000)
 
   it('reads currency in the inventory, column by column', async () => {

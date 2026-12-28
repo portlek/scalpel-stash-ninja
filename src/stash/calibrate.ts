@@ -15,7 +15,7 @@
 import type { Box, Rgba } from '../core/image'
 import { curveShift, type Shift } from '../core/shift'
 import { compared, SIG, signature } from '../core/signature'
-import { applyCurve, CLIPPED, type Curve, gainCandidates, isItemBg, NAVY, type Navy, undoGain } from '../core/tone'
+import { applyCurve, CLIPPED, type Curve, gainCandidates, isItemBg, type Navy, undoGain } from '../core/tone'
 import { type Cells, findItems, NAVY_AT, navyCandidates, navyCentre, panelRect } from './detect'
 import { iconsThroughGain } from './hdr'
 import { type IconGroup, identify } from './identify'

@@ -1,10 +1,10 @@
 /** Draws the flips over the Currency Exchange window as one SVG in frame px. */
 
-import { COLOR, esc, FONT, type Measure, svg } from '../core/draw'
-import { HOVER } from '../core/hover'
+import { type BoxSpec, captionOf, drawBox, type Icons, type Run } from '../core/box'
+import { COLOR, type Measure, plate, svg } from '../core/draw'
 import type { Box } from '../core/image'
 import { type Currency, formatValue, type PriceBook } from '../core/prices'
-import { type Flip, flipText, marginText } from './flips'
+import { amountText, type Flip, flipText, marginText, type Quote } from './flips'
 import type { Tile } from './read'
 
 export interface Item {
@@ -37,33 +37,27 @@ export function bestFlips(items: readonly Item[]): (Item & { match: { name: stri
     .sort((a, b) => b.flip.margin * b.flip.volume - a.flip.margin * a.flip.volume)
 }
 
-const text = (x: number, y: number, s: string, size: number, color: string, more = '') =>
-  `<text x="${Math.round(x)}" y="${Math.round(y)}" font-family="${FONT}" font-size="${size}" fill="${color}" ${more}>${esc(s)}</text>`
-
-/** A line of text on a dark plate with its bottom right corner at (`right`, `bottom`). */
-function plate(right: number, bottom: number, s: string, size: number, color: string, measure: Measure): string {
+/** A label with its bottom right corner at (`right`, `bottom`). */
+function label(right: number, bottom: number, s: string, size: number, color: string, measure: Measure): string {
   const w = Math.ceil(measure(s, size, true) + size * 0.6)
-  const h = Math.round(size * 1.25)
-  return (
-    `<rect x="${Math.round(right - w)}" y="${Math.round(bottom - h)}" width="${w}" height="${h}" rx="${Math.round(size * 0.2)}" fill="rgba(10,10,12,0.88)"/>` +
-    text(right - w / 2, bottom - h * 0.2, s, size, color, 'font-weight="700" text-anchor="middle"')
-  )
+  const h = Math.round(size * 1.3)
+  return plate({ x: right - w, y: bottom - h, w, h }, s, size, color)
 }
 
 function renderTile({ tile, match, flip }: Item, book: PriceBook, currency: Currency, measure: Measure): string {
   const { x, y, w, h } = tile.box
   const size = Math.max(10, Math.round(h * 0.25))
-  if (!match) return tile.text ? plate(x + h, y + h - 2, '?', size, COLOR.warn, measure) : ''
+  if (!match) return tile.text ? label(x + h, y + h - 2, '?', size, COLOR.warn, measure) : ''
   const out: string[] = []
   const shown = flip && flip.margin >= MIN_MARGIN ? flip : null
-  if (shown) out.push(plate(x + h, y + h - 2, marginText(shown.margin), size, marginColor(shown), measure))
+  if (shown) out.push(label(x + h, y + h - 2, marginText(shown.margin), size, marginColor(shown), measure))
   // At the bottom right, beside the name's last line, or below a short name.
-  const label = shown ? flipText(shown) : formatValue(book, match.value, currency)
+  const what = shown ? flipText(shown) : formatValue(book, match.value, currency)
   const below = y + h - 2 - tile.end.y
   const room = below >= size * 0.8 ? w - h - 4 : x + w - 4 - tile.end.x
   let fit = size
-  while (fit > 9 && measure(label, fit, true) + fit * 0.6 > room) fit--
-  if (measure(label, fit, true) + fit * 0.6 <= room) out.push(plate(x + w - 3, y + h - 2, label, fit, COLOR.text, measure))
+  while (fit > size * 0.8 && measure(what, fit, true) + fit * 0.6 > room) fit--
+  if (measure(what, fit, true) + fit * 0.6 <= room) out.push(label(x + w - 3, y + h - 2, what, fit, COLOR.text, measure))
   // No room beside a long name: the list has it.
   return out.join('')
 }
@@ -71,6 +65,7 @@ function renderTile({ tile, match, flip }: Item, book: PriceBook, currency: Curr
 export interface RenderOptions {
   book: PriceBook
   currency: Currency
+  icons?: Icons
   /** Small print on the list (the league). */
   caption: string
 }
@@ -82,59 +77,41 @@ export function renderFlips(items: Item[], width: number, height: number, measur
 }
 
 function renderList(items: Item[], width: number, height: number, measure: Measure, o: RenderOptions): string {
-  const size = Math.max(11, Math.round(height * 0.0125))
-  const line = Math.round(size * 1.6)
-  const pad = Math.round(size * 0.7)
-  const gap = Math.round(size * 0.9)
   const best = bestFlips(items)
+  const gain = (f: Flip) => f.margin * f.volume
   const waiting = items.some((i) => i.match && i.flip === undefined)
-  const rows = best.slice(0, TOP).map((i) => ({
-    box: i.tile.box,
-    color: marginColor(i.flip),
-    cells: [marginText(i.flip.margin), i.match.name, flipText(i.flip), `${Math.round(i.flip.volume)} div/h`],
-  }))
-  const widths = [0, 1, 2, 3].map((c) => Math.ceil(Math.max(0, ...rows.map((r) => measure(r.cells[c], size, c === 0)))))
-  const small = Math.round(size * 0.85)
-  const head = [
-    { s: `Stash Ninja · ${o.caption}`, size: small, color: COLOR.dim, bold: false },
-    { s: 'Best flips', size: Math.round(size * 1.15), color: COLOR.rich, bold: true },
-  ]
-  const foot = waiting
-    ? ['Looking up the rates…']
-    : [...(rows.length ? [] : [items.some((i) => i.flip) ? 'No difference worth a flip here.' : 'No exchange rates for these items.']), 'Averages of past trades, not live offers: an order', 'at these rates may wait. Gold fees not included.']
-  const boxW = Math.max(widths.reduce((a, b) => a + b, 0) + 3 * gap, ...head.map((h) => measure(h.s, h.size, h.bold)), ...foot.map((s) => measure(s, small, false))) + 2 * pad
-  const boxH = (head.length + rows.length + foot.length) * line + 2 * pad
+  const empty = items.some((i) => i.flip) ? 'No difference worth a flip here.' : 'No exchange rates for these items.'
+  const quote = (q: Quote): Run[] => [amountText(q), { unit: q.unit }]
+  const spec: BoxSpec = {
+    caption: captionOf(o.caption, o.book),
+    sections: [
+      {
+        title: 'Best flips',
+        rows: best.slice(0, TOP).map(({ tile, match, flip }) => ({
+          cells: [
+            { runs: [marginText(flip.margin)], color: marginColor(flip), bold: true, right: true },
+            { runs: [match.name], flex: true },
+            { runs: quote(flip.buy), right: true },
+            { runs: [{ dim: '→' }] },
+            { runs: quote(flip.sell), right: true },
+            { runs: [{ dim: `${Math.round(flip.volume)} div/h` }], right: true },
+          ],
+          marks: [tile.box],
+          share: gain(flip) / gain(best[0].flip),
+        })),
+        foot: waiting
+          ? ['Looking up the rates…']
+          : [...(best.length ? [] : [empty]), 'Averages of past trades, not live offers: an order', 'at these rates may wait. Gold fees not included.'],
+      },
+    ],
+  }
   const boxes: Box[] = items.map((i) => i.tile.box)
   const left = Math.min(...boxes.map((b) => b.x)) - TABS * height
   const right = Math.max(...boxes.map((b) => b.x + b.w)) + FRAME * height
-  // Beside the window, where there is room; else over its tabs.
-  const x = Math.round(right + boxW <= width ? right : left - boxW >= 0 ? left - boxW : Math.max(0, left))
-  const y = Math.round(Math.max(0, Math.min(Math.min(...boxes.map((b) => b.y)), height - boxH)))
-  const out = [
-    `<rect ${HOVER.box}="1" x="${x}" y="${y}" width="${Math.ceil(boxW)}" height="${boxH}" rx="${Math.round(size * 0.4)}" fill="rgba(14,14,16,0.92)" stroke="#3a3d44" stroke-width="1"/>`,
-  ]
-  let top = y + pad
-  for (const h of head) {
-    out.push(text(x + pad, top + size, h.s, h.size, h.color, h.bold ? 'font-weight="700"' : ''))
-    top += line
-  }
-  rows.forEach((r, k) => {
-    const ry = top - line * 0.18
-    const at = [0, widths[0] + gap, widths[0] + widths[1] + 2 * gap, widths[0] + widths[1] + widths[2] + 3 * gap]
-    const colors = [r.color, COLOR.text, COLOR.text, COLOR.dim]
-    out.push(
-      `<line x1="${x + pad * 0.5}" x2="${x + boxW - pad * 0.5}" y1="${ry}" y2="${ry}" stroke="rgba(255,255,255,0.09)" stroke-width="1"/>`,
-      `<g ${HOVER.row}="${k}"><rect x="${x + 1}" y="${ry}" width="${boxW - 2}" height="${line}" fill="transparent" pointer-events="all"/>` +
-        r.cells.map((s, c) => text(x + pad + at[c], top + size, s, size, colors[c], c === 0 ? 'font-weight="700"' : '')).join('') +
-        '</g>',
-      `<g ${HOVER.highlight}="${k}" style="display:none"><rect x="${r.box.x - 2}" y="${r.box.y - 2}" width="${r.box.w + 4}" height="${r.box.h + 4}" rx="4" ` +
-        `fill="rgba(255,211,107,0.12)" stroke="${COLOR.rich}" stroke-width="3"/></g>`,
-    )
-    top += line
+  const place = (w: number, h: number) => ({
+    // Beside the window, where there is room; else over its tabs.
+    x: right + w <= width ? right : left - w >= 0 ? left - w : Math.max(0, left),
+    y: Math.max(0, Math.min(Math.min(...boxes.map((b) => b.y)), height - h)),
   })
-  for (const s of foot) {
-    out.push(text(x + pad, top + size, s, small, COLOR.dim))
-    top += line
-  }
-  return out.join('')
+  return drawBox(spec, place, { size: Math.max(11, Math.round(height * 0.0125)), measure, icons: o.icons ?? {} })
 }

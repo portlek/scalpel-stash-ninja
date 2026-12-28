@@ -1,6 +1,7 @@
 /** Prices the items of the open Currency Exchange window, and lists the best flips. */
 
 import type { Frame } from '../core/capture'
+import { currencyIcons } from '../core/currency-icons'
 import { canvasMeasure } from '../core/draw'
 import { wireHover } from '../core/hover'
 import type { Box } from '../core/image'
@@ -44,9 +45,10 @@ export async function priceExchange(s: Session, first: Frame, tiles: Box[]): Pro
     const match = book.find(tile.text)
     return { tile, match, flip: match ? undefined : null }
   })
+  const icons = currencyIcons(s.ctx.getPoeVersion())
   const draw = () => {
     if (!s.current()) return
-    const opt = { book, currency: s.cfg.currency, caption: s.ctx.getLeague() }
+    const opt = { book, currency: s.cfg.currency, caption: s.ctx.getLeague(), icons }
     wireHover(s.ctx, s.showSvg(renderFlips(items, img.width, img.height, measure, opt), scale), scale)
   }
   draw()
