@@ -49,9 +49,19 @@ describe('renderFlips', () => {
     expect(svg).toContain('>?</text>')
     expect(svg).toContain('No exchange rates')
   })
+  it('lists by profit or by volume when asked, and says so', () => {
+    const items = [item('Essence of Horror', 1000, large), item('Essence of Ice', 700, small)]
+    const names = (sort: 'best' | 'profit' | 'volume') => bestFlips(items, sort).map((i) => i.match.name)
+    expect(names('profit')).toEqual(['Essence of Ice', 'Essence of Horror'])
+    expect(names('volume')).toEqual(['Essence of Horror', 'Essence of Ice'])
+    expect(draw(items)).toContain('By profit × volume')
+    const svg = renderFlips(items, 2560, 1440, roughMeasure, { book, currency: 'auto', caption: 'Test', sort: 'volume' })
+    expect(svg).toContain('By volume.')
+    expect(svg.match(/data-sort="\w+"/g)).toEqual(['data-sort="profit"', 'data-sort="volume"'])
+  })
   it('says what to buy and sell for, and what is left of it', () => {
     const svg = draw([item('Essence of Horror', 700, large)])
-    for (const text of ['Buy for', 'Sell for', 'Per item', '+75%', '+210 ex']) expect(svg).toContain(`>${text}</text>`)
+    for (const text of ['Buy for', 'Sell for', 'Per item', 'Volume', '67 div/h', '+75%', '+210 ex']) expect(svg).toContain(`>${text}</text>`)
   })
   it('keeps the list beside a window in the middle of the screen', () => {
     // Its tiles from 975 to 1855 px, as at 1440p.

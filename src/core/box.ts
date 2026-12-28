@@ -31,13 +31,16 @@ export interface BoxRow {
   faded?: boolean
 }
 
+/** The name of a column. With `sort`, a click on it asks for that order. */
+export type Column = string | { name: string; sort: string; active: boolean }
+
 export interface BoxSection {
   title: string
   /** At the right of the title. */
   total?: Run[]
-  note?: string
+  note?: string | string[]
   /** What each column is, in small print above the rows. */
-  columns?: string[]
+  columns?: Column[]
   rows: BoxRow[]
   /** Small print below the rows. */
   foot?: string[]
@@ -158,11 +161,15 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
     return out.join('')
   }
 
+  // A sorting column has a triangle after its name.
+  const columnWidth = (c: Column) => (typeof c === 'string' ? measure(c, small, false) : measure(c.name, small, true) + small)
+  const notes = (s: BoxSection) => [s.note ?? []].flat()
+
   // The columns line up through all sections.
   const rows = spec.sections.flatMap((s) => s.rows)
   const columns = Math.max(0, ...rows.map((r) => r.cells.length))
   const cols = Array.from({ length: columns }, (_, c) => Math.ceil(Math.max(0, ...rows.map((r) => (r.cells[c] ? width(r.cells[c].runs, size, r.cells[c].bold) : 0)))))
-  for (const s of spec.sections) if (s.rows.length) s.columns?.forEach((name, c) => (cols[c] = Math.max(cols[c], Math.ceil(measure(name, small, false)))))
+  for (const s of spec.sections) if (s.rows.length) s.columns?.forEach((column, c) => (cols[c] = Math.max(cols[c], Math.ceil(columnWidth(column)))))
   const flex = Math.max(0, rows[0]?.cells.findIndex((c) => c.flex) ?? 0)
   const inner = () => cols.reduce((a, b) => a + b, 0) + Math.max(0, columns - 1) * gap
   const caption = spec.busy ?? spec.caption
@@ -172,7 +179,7 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
     measure(caption, small, false),
     ...spec.sections.flatMap((s) => [
       measure(s.title, large, true) * 1.05 + 2 * gap + width(s.total ?? [], large, true),
-      measure(s.note ?? '', small, false),
+      ...notes(s).map((n) => measure(n, small, false)),
       ...(s.foot ?? []).map((f) => measure(f, small, false)),
     ]),
   )
@@ -186,7 +193,7 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
   const head = Math.round(pad * 0.9 + large * 1.1 + small * 1.7 + size * 0.7)
   const headed = Math.round(small * 1.9)
   const sectionHeight = (s: BoxSection) =>
-    Math.round(large * 1.6) + (s.note ? Math.round(small * 1.6) : 0) + (s.columns && s.rows.length ? headed : 0) + s.rows.length * line + (s.foot ?? []).length * Math.round(small * 1.55) + (s.rows.length ? Math.round(size * 0.3) : 0)
+    Math.round(large * 1.6) + notes(s).length * Math.round(small * 1.6) + (s.columns && s.rows.length ? headed : 0) + s.rows.length * line + (s.foot ?? []).length * Math.round(small * 1.55) + (s.rows.length ? Math.round(size * 0.3) : 0)
   const between = Math.round(size * 1.1)
   const h = head + spec.sections.reduce((sum, s) => sum + sectionHeight(s), 0) + (spec.sections.length - 1) * between + Math.round(pad * 0.95)
 
@@ -218,17 +225,29 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
     )
     if (s.total) out.push(draw(s.total, left + w - width(s.total, large, true), base, large, COLOR.rich, true))
     top += Math.round(large * 1.6)
-    if (s.note) {
-      out.push(`<text x="${left}" y="${top + Math.round(small * 0.9)}" font-family="${FONT}" font-size="${small}" fill="${COLOR.dim}">${esc(s.note)}</text>`)
+    for (const note of notes(s)) {
+      out.push(`<text x="${left}" y="${top + Math.round(small * 0.9)}" font-family="${FONT}" font-size="${small}" fill="${COLOR.dim}">${esc(note)}</text>`)
       top += Math.round(small * 1.6)
     }
     if (s.columns && s.rows.length) {
       let at = left
       const base = top + Math.round(small * 1.3)
-      s.columns.forEach((name, c) => {
-        const start = s.rows[0].cells[c]?.right ? at + cols[c] - measure(name, small, false) : at
+      s.columns.forEach((column, c) => {
+        const wide = columnWidth(column)
+        const start = s.rows[0].cells[c]?.right ? at + cols[c] - wide : at
+        const text = (name: string, color: string, weight: number) =>
+          `<text x="${start.toFixed(1)}" y="${base}" font-family="${FONT}" font-size="${small}" font-weight="${weight}" fill="${color}">${esc(name)}</text>`
+        if (typeof column === 'string') out.push(text(column, GOLD, 400))
+        else {
+          const color = column.active ? COLOR.rich : GOLD
+          const tip = start + wide - small * 0.4
+          const area = { x: Math.min(at, start) - gap / 2, w: Math.max(cols[c], wide) + gap }
+          out.push(
+            `<g ${HOVER.sort}="${column.sort}" style="cursor:pointer"><rect x="${area.x.toFixed(1)}" y="${top}" width="${area.w.toFixed(1)}" height="${headed}" rx="3" fill="transparent" pointer-events="all"/>` +
+              `${text(column.name, color, 700)}<path d="M${(tip - small * 0.32).toFixed(1)} ${(base - small * 0.52).toFixed(1)}h${(small * 0.64).toFixed(1)}l${(-small * 0.32).toFixed(1)} ${(small * 0.46).toFixed(1)}Z" fill="${color}" fill-opacity="${column.active ? 1 : 0.45}"/></g>`,
+          )
+        }
         at += cols[c] + gap
-        if (name) out.push(`<text x="${start.toFixed(1)}" y="${base}" font-family="${FONT}" font-size="${small}" fill="${GOLD}">${esc(name)}</text>`)
       })
       top += headed
     }

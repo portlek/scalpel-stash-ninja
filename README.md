@@ -72,7 +72,7 @@ On Linux, Scalpel does not find the game's config file inside the Proton prefix,
 With the list of items open (**I Want** or **I Have**), any category or search:
 
 - Many items are cheaper in one currency than in another. `277 ex → 1.31 div` and `+67%` on a tile mean: buy the item for 277 exalted, sell it for 1.31 divine, and you have 67% more than you paid.
-- The box lists the **best flips** on screen: what to **buy for** and **sell for**, the profit in percent and per item, and the divines per hour (`div/h`) that go through the slower of the two markets. First comes what could bring in the most in an hour (profit times volume). **Hover a row** to outline the item.
+- The box lists the **best flips** on screen: what to **buy for** and **sell for**, the profit in percent and per item, and the **volume**: the divines per hour (`div/h`) that go through the slower of the two markets. First comes what could bring in the most in an hour (profit times volume); **click Profit or Volume** to sort by it, and once more to go back. **Hover a row** to outline the item.
 - Items without two busy markets (5 divines an hour) show just their price: a few odd trades make the rates there.
 - Scrolled or changed the category? Press the hotkey twice to read it again.
 

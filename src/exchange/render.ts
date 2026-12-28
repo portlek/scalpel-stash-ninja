@@ -5,6 +5,7 @@ import { COLOR, type Measure, plate, svg } from '../core/draw'
 import type { Box } from '../core/image'
 import { type Currency, formatValue, type PriceBook } from '../core/prices'
 import { amountText, type Flip, flipText, marginText, type Quote } from './flips'
+import type { FlipSort } from '../settings'
 import type { Tile } from './read'
 
 export interface Item {
@@ -29,12 +30,19 @@ const TABS = 325 / 1440
 
 const marginColor = (f: Flip) => (f.margin >= GOOD_MARGIN ? GREEN : COLOR.text)
 
-/** The flips worth listing, by what they could bring in an hour: a large margin
- *  on something hardly traded is worth little. */
-export function bestFlips(items: readonly Item[]): (Item & { match: { name: string }; flip: Flip })[] {
+/** What the flips are ordered by. At first by what they could bring in an hour:
+ *  a large margin on something hardly traded is worth little. */
+const WORTH: Record<FlipSort, (f: Flip) => number> = {
+  best: (f) => f.margin * f.volume,
+  profit: (f) => f.margin,
+  volume: (f) => f.volume,
+}
+
+/** The flips worth listing. */
+export function bestFlips(items: readonly Item[], sort: FlipSort = 'best'): (Item & { match: { name: string }; flip: Flip })[] {
   return items
     .filter((i): i is Item & { match: { name: string; value: number }; flip: Flip } => !!i.match && !!i.flip && i.flip.margin >= MIN_MARGIN)
-    .sort((a, b) => b.flip.margin * b.flip.volume - a.flip.margin * a.flip.volume)
+    .sort((a, b) => WORTH[sort](b.flip) - WORTH[sort](a.flip))
 }
 
 /** A label with its bottom right corner at (`right`, `bottom`). */
@@ -70,6 +78,7 @@ export interface RenderOptions {
   caption: string
   /** What is still being done: more items or rates are to come. */
   busy?: string
+  sort?: FlipSort
 }
 
 export function renderFlips(items: Item[], width: number, height: number, measure: Measure, o: RenderOptions): string {
@@ -79,8 +88,9 @@ export function renderFlips(items: Item[], width: number, height: number, measur
 }
 
 function renderList(items: Item[], width: number, height: number, measure: Measure, o: RenderOptions): string {
-  const best = bestFlips(items)
-  const gain = (f: Flip) => f.margin * f.volume
+  const sort = o.sort ?? 'best'
+  const best = bestFlips(items, sort)
+  const by = (name: string, to: FlipSort) => ({ name, sort: to, active: sort === to })
   const busy = o.busy ?? (items.some((i) => i.match && i.flip === undefined) ? 'Looking up the rates…' : undefined)
   const empty = items.some((i) => i.flip) ? 'No difference worth a flip here.' : 'No exchange rates for these items.'
   const quote = (q: Quote): Run[] => [amountText(q), { unit: q.unit }]
@@ -90,8 +100,11 @@ function renderList(items: Item[], width: number, height: number, measure: Measu
     sections: [
       {
         title: 'Best flips',
-        note: 'Buy it with one currency, sell it for the other.',
-        columns: ['Profit', 'Item', 'Buy for', 'Sell for', 'Per item', 'div/h'],
+        note: [
+          'Buy it with one currency, sell it for the other.',
+          ...(best.length ? [sort === 'best' ? 'By profit × volume. Click Profit or Volume to sort.' : `By ${sort}. Click it again for the best of both.`] : []),
+        ],
+        columns: [by('Profit', 'profit'), 'Item', 'Buy for', 'Sell for', 'Per item', by('Volume', 'volume')],
         rows: best.slice(0, TOP).map(({ tile, match, flip }) => ({
           cells: [
             { runs: [marginText(flip.margin)], color: marginColor(flip), bold: true, right: true },
@@ -99,10 +112,10 @@ function renderList(items: Item[], width: number, height: number, measure: Measu
             { runs: quote(flip.buy), right: true },
             { runs: quote(flip.sell), right: true },
             { runs: [`+${formatValue(o.book, flip.sell.value - flip.buy.value, o.currency)}`], color: marginColor(flip), right: true },
-            { runs: [{ dim: String(Math.round(flip.volume)) }], right: true },
+            { runs: [{ dim: `${Math.round(flip.volume)} div/h` }], right: true },
           ],
           marks: [tile.box],
-          share: gain(flip) / gain(best[0].flip),
+          share: WORTH[sort](flip) / WORTH[sort](best[0].flip),
         })),
         foot: busy
           ? ['Averages of past trades, not live offers.']

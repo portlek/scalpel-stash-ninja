@@ -1,6 +1,10 @@
 import type { ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import { CURRENCIES, type Currency } from './core/prices'
 
+/** The order of the flips: `best` is by profit times volume. */
+export const FLIP_SORTS = ['best', 'profit', 'volume'] as const
+export type FlipSort = (typeof FLIP_SORTS)[number]
+
 /** The settings, each stored under its own name. */
 export interface Config {
   /** The currency prices are shown in. */
@@ -24,6 +28,10 @@ export interface Config {
   showUnit: boolean
   /** Mark the most valuable reward in green. */
   highlightBest: boolean
+
+  // Currency Exchange
+  /** Set with a click on a column of the list. */
+  flipSort: FlipSort
 }
 
 export const DEFAULT_CONFIG: Config = {
@@ -35,12 +43,14 @@ export const DEFAULT_CONFIG: Config = {
   inventory: true,
   showUnit: true,
   highlightBest: true,
+  flipSort: 'best',
 }
 
 const KEYS = Object.keys(DEFAULT_CONFIG) as (keyof Config)[]
 
 function valid(key: keyof Config, v: unknown): boolean {
   if (key === 'currency') return CURRENCIES.includes(v as Currency)
+  if (key === 'flipSort') return FLIP_SORTS.includes(v as FlipSort)
   if (key === 'minLabel') return typeof v === 'number' && Number.isFinite(v) && v >= 0
   return typeof v === 'boolean'
 }
