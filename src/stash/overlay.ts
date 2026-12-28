@@ -6,9 +6,10 @@ import { canvasMeasure } from '../core/draw'
 import { wireHover } from '../core/hover'
 import type { Box, Rgba } from '../core/image'
 import { DIGIT_PARAMS, LazyOcr, type Ocr } from '../core/ocr'
+import { redraw } from '../core/redraw'
 import { digitTemplates } from '../data'
 import { ms, type Report, type Session } from '../session'
-import { analyze, summarize } from './analyze'
+import { analyze, type StashItem, summarize } from './analyze'
 import { panelRect, stashRight } from './detect'
 import { inventoryRect } from './inventory'
 import type { Panels } from './panels'
@@ -40,29 +41,41 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
   const { book, about } = await s.prices
   const start = performance.now()
   const log: string[] = panels.note ? [panels.note] : []
-  const sections: Section[] = []
-  for (const panel of open) {
-    const { items: boxes, cell } = panels[panel]
-    const a = await analyze(panels.img, { boxes, cell }, panels.icons, book, read, panels.white, digitTemplates(height), panels.picture)
-    sections.push({ panel, items: a.items, summary: summarize(a.items), cell })
-    log.push(`${panel}: ${a.log[0]}`, ...a.log.slice(1))
+  const sections: Section[] = open.map((panel) => ({ panel, items: [], waiting: panels[panel].items, summary: summarize([]), cell: panels[panel].cell }))
+  const measure = canvasMeasure()
+  const opt = {
+    book,
+    currency: cfg.currency,
+    minLabel: cfg.minLabel * (book.rates.exalted ?? 1),
+    showUnknown: cfg.showUnknown,
+    showSummary: cfg.showSummary,
+    icons: currencyIcons(s.ctx.getPoeVersion()),
+    caption: s.ctx.getLeague(),
+    panelRight: stashRight(width, height),
+  }
+  const draw = () => {
+    if (s.current()) wireHover(s.ctx, s.showSvg(renderPrices(sections, width, height, measure, opt), frame.scale), frame.scale)
+  }
+  const drawing = redraw(draw)
+  try {
+    for (const section of sections) {
+      const { items: boxes, cell } = panels[section.panel]
+      const got = (item: StashItem) => {
+        section.items.push(item)
+        section.waiting = section.waiting?.filter((b) => b !== item.box)
+        section.summary = summarize(section.items)
+        drawing.ask()
+      }
+      const a = await analyze(panels.img, { boxes, cell }, panels.icons, book, read, panels.white, digitTemplates(height), panels.picture, { got, breathe: drawing.breathe })
+      Object.assign(section, { items: a.items, waiting: [], summary: summarize(a.items) })
+      log.push(`${section.panel}: ${a.log[0]}`, ...a.log.slice(1))
+      if (!s.current()) return null
+    }
+  } finally {
+    drawing.stop()
   }
   if (panels.shift) void s.shift.set(panels.shift).catch(() => undefined)
-  if (!s.current()) return null
-  const svg = s.showSvg(
-    renderPrices(sections, width, height, canvasMeasure(), {
-      book,
-      currency: cfg.currency,
-      minLabel: cfg.minLabel * (book.rates.exalted ?? 1),
-      showUnknown: cfg.showUnknown,
-      showSummary: cfg.showSummary,
-      icons: currencyIcons(s.ctx.getPoeVersion()),
-      caption: s.ctx.getLeague(),
-      panelRight: stashRight(width, height),
-    }),
-    frame.scale,
-  )
-  wireHover(s.ctx, svg, frame.scale)
+  draw()
   const byOcr = sections.flatMap((x) => x.items).filter((i) => i.status !== 'unknown' && i.countBy === 'ocr').length
   return { log: [about, ...log, `analysis ${ms(performance.now() - start)} (stack sizes by OCR: ${byOcr})`], frame, areas: stashAreas(frame.img, cfg.inventory) }
 }

@@ -33,25 +33,31 @@ export function rowCrop(img: Rgba, row: Row, height = TARGET_ROW_H): Rgba {
   return k > 1.05 ? resize(part, Math.round(part.width * k), Math.round(part.height * k)) : part
 }
 
-/** What every reward row of `list` says, top to bottom. */
-export async function readRewards(frame: Rgba, ocr: Ocr, { rows, gain }: List = findList(frame)): Promise<Reading[]> {
+/** What every reward row of `list` says, top to bottom. `got` is told of each as
+ *  soon as it is read. */
+export async function readRewards(frame: Rgba, ocr: Ocr, { rows, gain }: List = findList(frame), got?: (r: Reading) => void): Promise<Reading[]> {
   // A gain takes the thin edges of the letters to white with the plate: in the
   // game's own colours they are whole again.
   const back = undoGain(gain)
   const img = gain === 1 ? frame : applyCurve(frame, [back, back, back])
+  const read = async (row: Row): Promise<Reading> => {
+    const text = (await ocr(rowCrop(img, row))).trim()
+    const reward = parseReward(text)
+    if (!reward || reward.clear) return { row, text, reward }
+    // Only the stack size is in doubt: other pictures of the line may show it.
+    for (const again of [rowCrop(img, row, RETRY_ROW_H), ...(gain === 1 ? [] : [rowCrop(frame, row)])]) {
+      const second = parseReward(await ocr(again))
+      if (second?.clear) return { row, text, reward: { ...reward, stack: second.stack, clear: true } }
+    }
+    // In the game's own colours a slip is known for the digit it stands for;
+    // in a brighter picture it may be any, and a wrong price is worse than none.
+    return { row, text, reward: gain > 1 ? null : reward }
+  }
   return Promise.all(
     rows.map(async (row) => {
-      const text = (await ocr(rowCrop(img, row))).trim()
-      const reward = parseReward(text)
-      if (!reward || reward.clear) return { row, text, reward }
-      // Only the stack size is in doubt: other pictures of the line may show it.
-      for (const again of [rowCrop(img, row, RETRY_ROW_H), ...(gain === 1 ? [] : [rowCrop(frame, row)])]) {
-        const second = parseReward(await ocr(again))
-        if (second?.clear) return { row, text, reward: { ...reward, stack: second.stack, clear: true } }
-      }
-      // In the game's own colours a slip is known for the digit it stands for;
-      // in a brighter picture it may be any, and a wrong price is worse than none.
-      return { row, text, reward: gain > 1 ? null : reward }
+      const reading = await read(row)
+      got?.(reading)
+      return reading
     }),
   )
 }

@@ -109,12 +109,18 @@ export function nameLine(img: Rgba, box: Box): { line: Rgba; end: Tile['end']; l
   }
 }
 
-export async function readTiles(img: Rgba, boxes: Box[], ocr: Ocr): Promise<Tile[]> {
+/** `got` is told of each tile as soon as it is read. */
+export async function readTiles(img: Rgba, boxes: Box[], ocr: Ocr, got?: (tile: Tile, i: number) => void): Promise<Tile[]> {
+  const read = async (box: Box): Promise<Tile> => {
+    const name = nameLine(img, box)
+    if (!name) return { box, text: '', end: { x: box.x + box.h, y: box.y }, lines: 0 }
+    return { box, text: (await ocr(name.line)).replace(/\s+/g, ' ').trim(), end: name.end, lines: name.lines }
+  }
   return Promise.all(
-    boxes.map(async (box) => {
-      const name = nameLine(img, box)
-      if (!name) return { box, text: '', end: { x: box.x + box.h, y: box.y }, lines: 0 }
-      return { box, text: (await ocr(name.line)).replace(/\s+/g, ' ').trim(), end: name.end, lines: name.lines }
+    boxes.map(async (box, i) => {
+      const tile = await read(box)
+      got?.(tile, i)
+      return tile
     }),
   )
 }

@@ -35,10 +35,23 @@ export interface Reading {
   rewards: Reward[]
 }
 
+/** A reading in steps: between them, what is recognised so far. */
+export type Steps = Generator<Reading, Reading | null, void>
+
+/** Goes through all steps at once. */
+export function finish(steps: Steps): Reading | null {
+  for (;;) {
+    const step = steps.next()
+    if (step.done) return step.value
+  }
+}
+
+export const readRewards = (...args: Parameters<typeof rewardSteps>): Reading | null => finish(rewardSteps(...args))
+
 /** The rewards of the open Ritual window, or null when it is not open. In a
  *  frame whose colours were taken back from a gain, values above `clip` were
  *  clipped, and `white` is the brightest there is. */
-export function readRewards(frame: Rgba, icons: IconGroup[], digits: TemplateReader, { clip, white } = { clip: 255, white: 255 }): Reading | null {
+export function* rewardSteps(frame: Rgba, icons: IconGroup[], digits: TemplateReader, { clip, white } = { clip: 255, white: 255 }): Steps {
   const grid = findGrid(frame)
   if (!grid) return null
   const img = withoutRed(frame, grid)
@@ -96,6 +109,7 @@ export function readRewards(frame: Rgba, icons: IconGroup[], digits: TemplateRea
       const each = !!read && !read.sure && read.count > 1
       const count = read?.sure ? read.count : 1
       rewards.push({ box, col, row, w, h, unique, grey, deferred: best.place.deferred, items, count, each, matches })
+      yield { grid, rewards }
     }
   }
 

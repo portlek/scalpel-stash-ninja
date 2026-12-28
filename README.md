@@ -11,7 +11,7 @@ A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 th
 
 ![The Ritual window with every reward priced, and the box that lists them](docs/example-ritual.v2.webp)
 
-Until the prices are there, a line at the top of the screen says what the plugin is doing. Press the hotkey again, Esc, or click anywhere in the game to hide the prices.
+The prices appear as they are found. Until all of them are there, an arrow turns in the box, and a line at the top of the screen says what the plugin is doing. Press the hotkey again, Esc, or click anywhere in the game to hide the prices.
 
 It replaces [Ritual Ninja](https://github.com/portlek/scalpel-ritual-ninja) and [Rune Price Checker](https://github.com/portlek/scalpel-expedition): remove or disable those two. Their settings are not taken over.
 

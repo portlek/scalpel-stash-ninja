@@ -5,11 +5,12 @@ import { currencyIcons } from '../core/currency-icons'
 import { canvasMeasure } from '../core/draw'
 import type { Rgba } from '../core/image'
 import { lineOcr as ocr, LOADING_OCR } from '../core/ocr'
-import { busiestPairs } from '../core/pairs'
+import { busiestPair, PairLookup } from '../core/pairs'
+import { redraw } from '../core/redraw'
 import { ms, type Report, type Session } from '../session'
 import { type Label, matchedNames, priceLabels, renderSvg } from './labels'
-import { readRewards } from './read'
-import { type List, listPart } from './rows'
+import { type Reading, readRewards } from './read'
+import { type List, listPart, type Row } from './rows'
 import { steadyFrame } from './steady'
 
 /** `part` of the frame `first` shows `list`. With `doubtful`, it may also be something that only
@@ -28,21 +29,53 @@ export async function priceRunes(s: Session, first: Frame, part: Rgba, list: Lis
   const scale = first.scale * k
   const width = Math.round(first.img.width * k)
   const measure = canvasMeasure()
-  const draw = (labels: Label[], caption?: string) =>
-    s.showSvg(renderSvg(labels, width, img.height, measure, caption, currencyIcons(s.ctx.getPoeVersion())), scale)
+  const icons = currencyIcons(s.ctx.getPoeVersion())
+  const draw = (labels: Label[], caption: string, busy: boolean) =>
+    s.showSvg(renderSvg(labels, width, img.height, measure, caption, icons, busy), scale)
 
   // Rows come from pixel colours alone: mark them at once while OCR runs.
-  if (!doubtful) draw(rows.map((row) => ({ row, text: '…', tone: 'pending' })))
-  await s.busy(ocr.ready ? 'Reading the rewards…' : LOADING_OCR)
-  const readings = await readRewards(img, await ocr.get(), { rows, gain })
+  const pending = (row: Row): Label => ({ row, text: '…', tone: 'pending' })
+  const waiting = ocr.ready ? 'Reading the rewards…' : LOADING_OCR
+  if (!doubtful) draw(rows.map(pending), waiting, true)
+  await s.busy(waiting)
   const { book, about } = await s.prices
-  const names = matchedNames(readings, book)
-  if (doubtful && !names.length) return null
-  // 'auto' shows each item in the currency it trades in most.
-  const busiest = s.cfg.currency === 'auto' ? await busiestPairs(names) : undefined
+  if (!s.current()) return null
+
+  // Each reward is priced as soon as it is read. 'auto' shows an item in the
+  // currency it trades in most, once that is known.
+  const read = new Map<Row, Reading>()
+  const busiest = new Map<string, ReturnType<typeof busiestPair>>()
+  const drawing = redraw(() => {
+    const done = rows.flatMap((row) => read.get(row) ?? [])
+    if (!s.current() || (doubtful && !matchedNames(done, book).length)) return
+    const left = rows.length - done.length
+    // Which one is the best is not known before all are read.
+    const cfg = { ...s.cfg, highlightBest: s.cfg.highlightBest && !left }
+    const labels = new Map(priceLabels(done, book, cfg, busiest).labels.map((l) => [l.row, l]))
+    draw(rows.map((row) => labels.get(row) ?? pending(row)), left ? `Reading the rewards… ${done.length} of ${rows.length}` : 'Looking up the currencies…', true)
+  })
+  const pairs = new PairLookup((name, found) => {
+    busiest.set(name, found && busiestPair(found))
+    drawing.ask()
+  }, s.current)
+  let readings: Reading[]
+  try {
+    const reader = await ocr.get()
+    await s.busy('Reading the rewards…')
+    readings = await readRewards(img, reader, { rows, gain }, (r) => {
+      read.set(r.row, r)
+      if (s.cfg.currency === 'auto' && s.current()) for (const name of matchedNames([r], book)) pairs.add(name)
+      drawing.ask()
+    })
+    if (doubtful && !matchedNames(readings, book).length) return null
+    if (s.current()) await s.busy('Looking up the currencies…')
+    await pairs.done()
+  } finally {
+    drawing.stop()
+  }
   const { labels, log } = priceLabels(readings, book, s.cfg, busiest)
   if (!s.current()) return null
-  draw(labels, s.ctx.getLeague())
+  draw(labels, s.ctx.getLeague(), false)
   if (gain > 1) log.push(`HDR: colours read as ${gain}x brighter than the game drew them`)
   if (gain < 1) log.push(`dark picture: colours read as ${gain}x as bright as usual`)
   log.push(`${rows.length} rows, ${frames} captures; ${ms(performance.now() - start)}`)

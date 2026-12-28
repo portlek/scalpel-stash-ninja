@@ -28,8 +28,16 @@ export interface ViewOptions {
   icons?: Icons
 }
 
+/** The list alone, while the window is still captured: what is drawn over the
+ *  rewards would be in the next capture. Null where there is no room for the
+ *  list beside them. */
+export function renderPartial(rewards: Reward[], grid: Grid, o: ViewOptions, busy: string): string | null {
+  const list = renderList(rewards, grid, o, busy)
+  return list && svg(o.width, o.height, [list])
+}
+
 export function renderRitual(rewards: Reward[], grid: Grid, o: ViewOptions): string {
-  return svg(o.width, o.height, [...rewards.map((r) => renderLabel(r, o)), renderList(rewards, grid, o)])
+  return svg(o.width, o.height, [...rewards.map((r) => renderLabel(r, o)), renderList(rewards, grid, o) ?? ''])
 }
 
 function renderLabel(r: Reward, o: ViewOptions): string {
@@ -42,7 +50,7 @@ function renderLabel(r: Reward, o: ViewOptions): string {
 }
 
 /** The rewards to choose from first, then the deferred ones. */
-function renderList(rewards: Reward[], grid: Grid, o: ViewOptions): string {
+function renderList(rewards: Reward[], grid: Grid, o: ViewOptions, busy?: string): string | null {
   const { book, currency, height, width } = o
   const lists = [
     { title: 'Not deferred', of: rewards.filter((r) => !r.deferred) },
@@ -50,11 +58,12 @@ function renderList(rewards: Reward[], grid: Grid, o: ViewOptions): string {
   ]
     .filter((p) => p.of.length)
     .map((p) => ({ title: p.title, s: summarize(p.of, book) }))
-  if (!lists.some((l) => l.s.rows.length)) return ''
+  if (!lists.some((l) => l.s.rows.length)) return null
   const divine = book.rates.divine ?? Infinity
   const most = Math.max(...lists.map((l) => l.s.rows[0]?.value ?? 0))
   const spec: BoxSpec = {
     caption: captionOf(o.caption, book),
+    busy,
     sections: lists.map(({ title, s }, i) => {
       // A list may take the rows the other one leaves.
       const other = lists[1 - i]?.s.rows.length ?? 0
@@ -69,7 +78,7 @@ function renderList(rewards: Reward[], grid: Grid, o: ViewOptions): string {
             { runs: money(book, row.value, currency, row.guess ? '≥ ' : ''), color: row.guess ? COLOR.guess : row.value >= divine ? COLOR.rich : COLOR.text, bold: true, right: true },
             { runs: [...(row.count > 1 ? [{ dim: `${row.count}x ` }] : []), row.name], flex: true },
           ],
-          marks: row.rewards.map((r) => r.box),
+          marks: busy ? [] : row.rewards.map((r) => r.box),
           share: most ? row.value / most : 0,
           faded: row.grey,
         })),
@@ -81,8 +90,11 @@ function renderList(rewards: Reward[], grid: Grid, o: ViewOptions): string {
   const size = Math.max(11, Math.round(0.0118 * height))
   const left = grid.x + COLS * grid.pitch + FRAME * height
   const room = width - INVENTORY * height - left - size
-  return drawBox(spec, (w) => ({ x: Math.max(0, Math.min(left + size * 0.5, width - w)), y: grid.y }), {
+  let x = 0
+  const place = (w: number) => ({ x: (x = Math.max(0, Math.min(left + size * 0.5, width - w))), y: grid.y })
+  const box = drawBox(spec, place, {
     size, measure: o.measure, icons: o.icons ?? {}, maxWidth: Math.max(size * 19, room), minWidth: Math.min(size * 19, room),
     minSize: Math.max(10, Math.round(0.0098 * height)),
   })
+  return busy && x < grid.x + (COLS + 0.25) * grid.pitch ? null : box
 }

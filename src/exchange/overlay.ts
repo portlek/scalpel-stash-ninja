@@ -6,17 +6,16 @@ import { canvasMeasure } from '../core/draw'
 import { wireHover } from '../core/hover'
 import type { Box } from '../core/image'
 import { lineOcr, LOADING_OCR } from '../core/ocr'
-import { lookUpPairs } from '../core/pairs'
+import { PairLookup } from '../core/pairs'
+import { redraw } from '../core/redraw'
 import { ms, type Report, type Session } from '../session'
 import { bestFlip, flipText, marginText } from './flips'
-import { readTiles, type Tile } from './read'
+import { readTiles } from './read'
 import { type Item, renderFlips } from './render'
 import { findTiles } from './tiles'
 
 /** Frames looked at for a whole one: the first can be half drawn. */
 const MAX_FRAMES = 4
-/** Between two drawings while the rates come in. */
-const REDRAW_MS = 250
 
 export async function priceExchange(s: Session, first: Frame, tiles: Box[]): Promise<Report | null> {
   const start = performance.now()
@@ -35,34 +34,54 @@ export async function priceExchange(s: Session, first: Frame, tiles: Box[]): Pro
   const { img, scale } = frame
   const measure = canvasMeasure()
   await s.busy(lineOcr.ready ? 'Reading the items…' : LOADING_OCR)
-  const read: Tile[] = await readTiles(img, boxes, await lineOcr.get())
-  const reading = performance.now() - start
   const { book, about } = await s.prices
   if (!s.current()) return null
 
-  const items: Item[] = read.map((tile) => {
-    const match = book.find(tile.text)
-    return { tile, match, flip: match ? undefined : null }
-  })
+  // An item's rates are looked up as soon as its name is read, and both are
+  // drawn as they come.
+  const items: Item[] = boxes.map((box) => ({ tile: { box, text: '', end: { x: box.x + box.h, y: box.y }, lines: 0 }, match: null, flip: undefined }))
   const icons = currencyIcons(s.ctx.getPoeVersion())
+  let named = 0
+  let loading = !lineOcr.ready
+  const busy = () => {
+    if (loading) return LOADING_OCR
+    if (named < items.length) return `Reading the items… ${named} of ${items.length}`
+    const left = items.filter((i) => i.flip === undefined).length
+    return left ? `Looking up the rates… ${items.length - left} of ${items.length}` : undefined
+  }
   const draw = () => {
     if (!s.current()) return
-    const opt = { book, currency: s.cfg.currency, caption: s.ctx.getLeague(), icons }
+    const opt = { book, currency: s.cfg.currency, caption: s.ctx.getLeague(), icons, busy: busy() }
     wireHover(s.ctx, s.showSvg(renderFlips(items, img.width, img.height, measure, opt), scale), scale)
   }
-  draw()
-  await s.busy('Looking up the rates…')
-  let drawn = performance.now()
-  await lookUpPairs(
-    items.flatMap((i) => (i.match ? [i.match.name] : [])),
-    (name, pairs) => {
-      for (const i of items) if (i.match?.name === name) i.flip = pairs && bestFlip(pairs, book)
-      if (performance.now() - drawn < REDRAW_MS) return
-      draw()
-      drawn = performance.now()
-    },
-    s.current,
-  )
+  const drawing = redraw(draw)
+  const known = new Map<string, Item['flip']>()
+  const rates = new PairLookup((name, pairs) => {
+    const flip = pairs && bestFlip(pairs, book)
+    for (const i of items) if (i.match?.name === name) i.flip = flip
+    known.set(name, flip)
+    drawing.ask()
+  }, s.current)
+  let reading: number
+  try {
+    drawing.ask()
+    const ocr = await lineOcr.get()
+    loading = false
+    drawing.ask()
+    await s.busy('Reading the items…')
+    await readTiles(img, boxes, ocr, (tile, i) => {
+      const match = book.find(tile.text)
+      items[i] = { tile, match, flip: match ? known.get(match.name) : null }
+      named++
+      if (match && s.current()) rates.add(match.name)
+      drawing.ask()
+    })
+    reading = performance.now() - start
+    if (s.current() && busy()) await s.busy('Looking up the rates…')
+    await rates.done()
+  } finally {
+    drawing.stop()
+  }
   if (!s.current()) return null
   draw()
   const log = [

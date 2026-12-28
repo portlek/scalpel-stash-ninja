@@ -10,7 +10,7 @@ import { coarse } from '../core/signature'
 import { applyCurve, CLIPPED, gainCandidates, throughGain, undoGain } from '../core/tone'
 import { cellBox, COLS, findGrid, ROWS } from './grid'
 import type { IconGroup } from './identify'
-import { type Reading, readRewards } from './rewards'
+import { finish, type Reading, type Steps, rewardSteps } from './rewards'
 
 interface Shift {
   /** What undoes it; null for the frame as it is. */
@@ -82,29 +82,35 @@ export class RitualReader {
   }
 
   read(img: Rgba, digits: TemplateReader): Reading | null {
+    return finish(this.steps(img, digits))
+  }
+
+  *steps(img: Rgba, digits: TemplateReader): Steps {
     const grid = findGrid(img)
     if (!grid) return null
-    let best = { shift: this.last, read: this.readWith(img, this.last, digits) }
+    let best = { shift: this.last, read: yield* this.readWith(img, this.last, digits) }
     const sure = () => trusted(best.read)
     this.found = sure()
     if (this.found || this.searches >= SEARCHES) return best.read
     this.searches++
-    const attempt = (shift: Shift) => {
-      const read = this.readWith(img, shift, digits)
-      if (known(read) > known(best.read)) best = { shift, read }
+    const { icons } = this
+    const others = function* (last: Shift): Generator<Shift> {
+      if (last.curve) yield { curve: null, gain: 1, icons, note: '' }
+      for (const gain of gainCandidates(img, cellBox(grid, 0, 0, COLS, ROWS), false)) yield undone(icons, gain)
     }
-    if (this.last.curve) attempt({ curve: null, gain: 1, icons: this.icons, note: '' })
-    for (const gain of gainCandidates(img, cellBox(grid, 0, 0, COLS, ROWS), false)) {
-      if (sure()) break
-      attempt(undone(this.icons, gain))
+    for (const shift of others(this.last)) {
+      // The game's own colours are tried whatever was found.
+      if (shift.curve && sure()) break
+      const read = yield* this.readWith(img, shift, digits)
+      if (known(read) > known(best.read)) best = { shift, read }
     }
     this.last = best.shift
     this.found = sure()
     return best.read
   }
 
-  private readWith(img: Rgba, { curve, icons }: Shift, digits: TemplateReader): Reading | null {
-    if (!curve) return readRewards(img, icons, digits)
-    return readRewards(applyCurve(img, [curve, curve, curve]), icons, digits, { clip: curve[CLIPPED - 1], white: curve[255] })
+  private readWith(img: Rgba, { curve, icons }: Shift, digits: TemplateReader): Steps {
+    if (!curve) return rewardSteps(img, icons, digits)
+    return rewardSteps(applyCurve(img, [curve, curve, curve]), icons, digits, { clip: curve[CLIPPED - 1], white: curve[255] })
   }
 }

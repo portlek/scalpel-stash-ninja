@@ -4,7 +4,7 @@
  * frame px. What a row stands for is outlined while it is hovered (hover.ts).
  */
 
-import { COLOR, esc, FONT, type Measure, TITLE_FONT } from './draw'
+import { COLOR, esc, FONT, type Measure, TITLE_FONT, turning } from './draw'
 import { HOVER } from './hover'
 import type { Box } from './image'
 import { convert, type Currency, formatAmount, type PriceBook, type Unit, UNIT_SHORT } from './prices'
@@ -44,6 +44,8 @@ export interface BoxSection {
 export interface BoxSpec {
   /** Under the plugin's name: the league. */
   caption: string
+  /** More is still to come: said in place of the caption, with a turning arrow. */
+  busy?: string
   sections: BoxSection[]
 }
 
@@ -160,9 +162,11 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
   const cols = Array.from({ length: columns }, (_, c) => Math.ceil(Math.max(0, ...rows.map((r) => (r.cells[c] ? width(r.cells[c].runs, size, r.cells[c].bold) : 0)))))
   const flex = Math.max(0, rows[0]?.cells.findIndex((c) => c.flex) ?? 0)
   const inner = () => cols.reduce((a, b) => a + b, 0) + Math.max(0, columns - 1) * gap
+  const caption = spec.busy ?? spec.caption
+  const title = measure('STASH NINJA', large, true) * 1.25
   const others = Math.max(
-    measure('STASH NINJA', large, true) * 1.25,
-    measure(spec.caption, small, false),
+    title + (spec.busy ? large * 3 : 0),
+    measure(caption, small, false),
     ...spec.sections.flatMap((s) => [
       measure(s.title, large, true) * 1.05 + 2 * gap + width(s.total ?? [], large, true),
       measure(s.note ?? '', small, false),
@@ -193,9 +197,10 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
   let top = y + Math.round(pad * 0.9)
   out.push(
     `<text x="${mid}" y="${top + Math.round(large * 0.85)}" text-anchor="middle" font-family="${TITLE_FONT}" font-size="${large}" font-weight="700" letter-spacing="${(large * 0.12).toFixed(1)}" fill="${COLOR.rich}">STASH NINJA</text>`,
-    `<text x="${mid}" y="${top + Math.round(large * 1.1 + small)}" text-anchor="middle" font-family="${FONT}" font-size="${small}" fill="${COLOR.dim}">${esc(cut(spec.caption, w, (s) => measure(s, small, false)))}</text>`,
+    `<text x="${mid}" y="${top + Math.round(large * 1.1 + small)}" text-anchor="middle" font-family="${FONT}" font-size="${small}" fill="${spec.busy ? COLOR.rich : COLOR.dim}">${esc(cut(caption, w, (s) => measure(s, small, false)))}</text>`,
     rule(left, y + head - Math.round(size * 0.35), w, size),
   )
+  if (spec.busy) out.push(turning(mid + title / 2 + large * 0.9, top + large * 0.52, large * 0.42))
   top = y + head
   let k = 0
   spec.sections.forEach((s, i) => {

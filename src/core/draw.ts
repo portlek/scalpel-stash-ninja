@@ -60,3 +60,17 @@ export function plate({ x, y, w, h }: Box, text: string, size: number, color: st
     `<text x="${(x + w / 2).toFixed(1)}" y="${(y + h / 2 + size * 0.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${size}" font-weight="700" fill="${color}">${esc(text)}</text>`
   )
 }
+
+/** The "refresh" arrow, turning around (`x`, `y`). Each drawing goes on where
+ *  the last one was, so that it does not jump when results are added. */
+export function turning(x: number, y: number, r: number, color: string = COLOR.rich): string {
+  const at = Math.round((performance.now() % 1000) * 0.36)
+  const n = (v: number) => (v * r).toFixed(1)
+  // Three quarters of a circle and a bit, with its head at the end.
+  return (
+    `<g data-busy="1" transform="translate(${x.toFixed(1)} ${y.toFixed(1)})"><g>` +
+    `<animateTransform attributeName="transform" type="rotate" from="${at}" to="${at + 360}" dur="1s" repeatCount="indefinite"/>` +
+    `<path d="M${n(0.87)} ${n(0.5)}A${r} ${r} 0 1 1 ${n(0.87)} ${n(-0.5)}" fill="none" stroke="${color}" stroke-width="${n(0.28)}"/>` +
+    `<path d="M${n(0.35)} ${n(-0.2)}L${n(1.39)} ${n(-0.8)}L${n(1.27)} ${n(0.2)}Z" fill="${color}"/></g></g>`
+  )
+}

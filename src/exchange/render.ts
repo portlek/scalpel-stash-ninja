@@ -68,6 +68,8 @@ export interface RenderOptions {
   icons?: Icons
   /** Small print on the list (the league). */
   caption: string
+  /** What is still being done: more items or rates are to come. */
+  busy?: string
 }
 
 export function renderFlips(items: Item[], width: number, height: number, measure: Measure, o: RenderOptions): string {
@@ -79,11 +81,12 @@ export function renderFlips(items: Item[], width: number, height: number, measur
 function renderList(items: Item[], width: number, height: number, measure: Measure, o: RenderOptions): string {
   const best = bestFlips(items)
   const gain = (f: Flip) => f.margin * f.volume
-  const waiting = items.some((i) => i.match && i.flip === undefined)
+  const busy = o.busy ?? (items.some((i) => i.match && i.flip === undefined) ? 'Looking up the rates…' : undefined)
   const empty = items.some((i) => i.flip) ? 'No difference worth a flip here.' : 'No exchange rates for these items.'
   const quote = (q: Quote): Run[] => [amountText(q), { unit: q.unit }]
   const spec: BoxSpec = {
     caption: captionOf(o.caption, o.book),
+    busy,
     sections: [
       {
         title: 'Best flips',
@@ -99,8 +102,8 @@ function renderList(items: Item[], width: number, height: number, measure: Measu
           marks: [tile.box],
           share: gain(flip) / gain(best[0].flip),
         })),
-        foot: waiting
-          ? ['Looking up the rates…']
+        foot: busy
+          ? ['Averages of past trades, not live offers.']
           : [...(best.length ? [] : [empty]), 'Averages of past trades, not live offers: an order', 'at these rates may wait. Gold fees not included.'],
       },
     ],

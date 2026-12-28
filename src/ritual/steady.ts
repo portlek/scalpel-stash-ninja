@@ -44,7 +44,7 @@ const unknown = (r: Reading) => r.rewards.filter((x) => !x.items.length).length
  *  them is not recognised; after `TRIES`, the best reading. Null when `grab` gives none. */
 export async function steadyReading(
   grab: () => Promise<Frame | null>,
-  read: (img: Rgba) => Reading | null,
+  read: (img: Rgba) => Reading | null | Promise<Reading | null>,
   wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
 ): Promise<Steady | null> {
   let last: Steady | null = null
@@ -62,7 +62,7 @@ export async function steadyReading(
       continue
     }
     same = 0
-    last = { frame, read: read(frame.img), tries }
+    last = { frame, read: await read(frame.img), tries }
     if (!best?.read || (last.read && unknown(last.read) <= unknown(best.read))) best = last
   }
   return best

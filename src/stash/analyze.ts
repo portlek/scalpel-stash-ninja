@@ -67,25 +67,35 @@ export async function analyze(
   templates?: TemplateReader,
   /** The frame to compare with `icons` (Calibration.picture). */
   picture: Rgba = img,
+  /** Told of each item as soon as it is read, and asked for a break after each. */
+  progress?: { got(item: StashItem): void; breathe(): Promise<void> },
 ): Promise<Analysis> {
   const { boxes, cell } = located
   const log: string[] = [`${boxes.length} items, cell ${cell} px`]
-  const items = await Promise.all(
-    boxes.map(async (box): Promise<StashItem> => {
-      const id = identify(picture, box, cell, icons)
-      const base = { box, best: id.best, second: id.second, apart: id.apart, nearest: id.nearest.names.join(' / ') }
-      if (!id.group) return { ...base, status: 'unknown', names: [], count: 1, countBy: 'templates', each: null, total: null }
-      const byTemplates = templates && readCountByTemplates(img, box, templates, white)
-      const countBy = byTemplates?.sure ? 'templates' : 'ocr'
-      const count = byTemplates?.sure ? byTemplates.count : await readCount(img, box, read, white, byTemplates?.found)
-      // Greater and Perfect currency share the base icon: the tier mark tells them apart.
-      const names = byTier(id.group.names, id.group.names.length > 1 ? tierMarks(img, id.at, white) : 0)
-      const values = names.map((n) => book.value(n)).filter((v): v is number => v !== null)
-      if (!values.length) return { ...base, status: 'unpriced', names, count, countBy, each: null, total: null }
-      const each = Math.min(...values)
-      return { ...base, status: names.length > 1 ? 'ambiguous' : 'priced', names, count, countBy, each, total: each * count }
-    }),
-  )
+  const readItem = async (box: Box): Promise<StashItem> => {
+    const id = identify(picture, box, cell, icons)
+    const base = { box, best: id.best, second: id.second, apart: id.apart, nearest: id.nearest.names.join(' / ') }
+    if (!id.group) return { ...base, status: 'unknown', names: [], count: 1, countBy: 'templates', each: null, total: null }
+    const byTemplates = templates && readCountByTemplates(img, box, templates, white)
+    const countBy = byTemplates?.sure ? 'templates' : 'ocr'
+    const count = byTemplates?.sure ? byTemplates.count : await readCount(img, box, read, white, byTemplates?.found)
+    // Greater and Perfect currency share the base icon: the tier mark tells them apart.
+    const names = byTier(id.group.names, id.group.names.length > 1 ? tierMarks(img, id.at, white) : 0)
+    const values = names.map((n) => book.value(n)).filter((v): v is number => v !== null)
+    if (!values.length) return { ...base, status: 'unpriced', names, count, countBy, each: null, total: null }
+    const each = Math.min(...values)
+    return { ...base, status: names.length > 1 ? 'ambiguous' : 'priced', names, count, countBy, each, total: each * count }
+  }
+  const work: Promise<StashItem>[] = []
+  for (const box of boxes) {
+    const item = readItem(box)
+    work.push(item)
+    if (!progress) continue
+    // Not waited for: one that needs OCR would hold up the others.
+    item.then(progress.got).catch(() => undefined)
+    await progress.breathe()
+  }
+  const items = await Promise.all(work)
   for (const it of items) {
     const at = `${it.box.x},${it.box.y}`
     const score = `d ${it.best.toFixed(1)}/${it.second.toFixed(1)} apart ${it.apart.toFixed(2)}`

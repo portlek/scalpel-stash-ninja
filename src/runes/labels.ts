@@ -1,6 +1,6 @@
 /** What to draw next to each reward row, and drawing it as SVG. */
 
-import { esc, FONT, type Measure, svg } from '../core/draw'
+import { esc, FONT, type Measure, svg, turning } from '../core/draw'
 import type { Pair } from '../core/pairs'
 import { convert, formatAmount, type PriceBook, type Unit, UNIT_SHORT } from '../core/prices'
 import type { Config } from '../settings'
@@ -113,7 +113,8 @@ export function labelSize(height: number): number {
 
 /** The labels as an SVG over a `width` x `height` frame (frame px). The labels
  *  line up right of the plates, each centred on its row's text line. `caption`
- *  (the league) goes in small print above the first label. */
+ *  (the league) goes in small print above the first label; while `busy`, a
+ *  turning arrow is before it. */
 export function renderSvg(
   labels: Label[],
   width: number,
@@ -121,6 +122,7 @@ export function renderSvg(
   measure: Measure,
   caption?: string,
   icons?: Partial<Record<Unit, string>>,
+  busy = false,
 ): string {
   const parts: string[] = []
   const gapX = Math.round(height * 0.045)
@@ -138,8 +140,10 @@ export function renderSvg(
   const x = Math.max(...labels.map((l) => l.row.x1)) + gapX
   if (caption && labels.length) {
     const capSize = Math.max(10, Math.round(size * 0.72))
+    const base = top(labels[0]) - Math.round(capSize * 0.45)
+    if (busy) parts.push(turning(x + capSize * 0.5, base - capSize * 0.36, capSize * 0.42))
     parts.push(
-      `<text x="${x}" y="${top(labels[0]) - Math.round(capSize * 0.45)}" font-family="${FONT}" font-size="${capSize}" fill="#c8a96e" ` +
+      `<text x="${x + (busy ? Math.round(capSize * 1.4) : 0)}" y="${base}" font-family="${FONT}" font-size="${capSize}" fill="#c8a96e" ` +
         `stroke="rgba(23,24,33,0.92)" stroke-width="${Math.max(2, Math.round(capSize / 4))}" paint-order="stroke">${esc(caption)}</text>`,
     )
   }

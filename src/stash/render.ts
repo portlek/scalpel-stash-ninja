@@ -9,9 +9,7 @@ import { gridRect } from './inventory'
 
 /** Thin outlines on the cells found, while their prices are being read. */
 export function renderPending(panels: Box[][], width: number, height: number, caption: string): string {
-  const parts = panels.flat().map(
-    (b) => `<rect x="${b.x + 1}" y="${b.y + 1}" width="${b.w - 2}" height="${b.h - 2}" fill="none" stroke="${COLOR.pending}" stroke-width="2" stroke-dasharray="4 3"/>`,
-  )
+  const parts = panels.flat().map(outline)
   for (const boxes of panels) {
     const size = Math.max(11, Math.round(height * 0.014))
     const top = Math.min(...boxes.map((b) => b.y))
@@ -20,6 +18,9 @@ export function renderPending(panels: Box[][], width: number, height: number, ca
   }
   return svg(width, height, parts)
 }
+
+const outline = (b: Box) =>
+  `<rect x="${b.x + 1}" y="${b.y + 1}" width="${b.w - 2}" height="${b.h - 2}" fill="none" stroke="${COLOR.pending}" stroke-width="2" stroke-dasharray="4 3"/>`
 
 function textLine(x: number, y: number, text: string, size: number, color: string, bold: boolean): string {
   return (
@@ -46,6 +47,8 @@ export interface RenderOptions {
 export interface Section {
   panel: 'stash' | 'inventory'
   items: StashItem[]
+  /** Cells whose item is still being read. */
+  waiting?: Box[]
   summary: Summary
   /** Side of one of its cells in frame px. */
   cell: number
@@ -61,7 +64,8 @@ export function renderPrices(
   opt: RenderOptions,
 ): string {
   const parts = sections.flatMap((s) => renderLabels(s, measure, opt))
-  const shown = sections.filter((s) => s.items.length)
+  parts.push(...sections.flatMap((s) => (s.waiting ?? []).map(outline)))
+  const shown = sections.filter((s) => s.items.length + (s.waiting?.length ?? 0))
   if (opt.showSummary && shown.length) parts.push(renderSummary(shown, width, height, measure, opt))
   return svg(width, height, parts)
 }
@@ -102,8 +106,11 @@ function renderSummary(sections: Section[], width: number, height: number, measu
   const size = Math.max(11, Math.round(height * 0.0135))
   const divine = book.rates.divine ?? Infinity
   const most = Math.max(...sections.map((s) => s.summary.top[0]?.total ?? 0))
+  const left = sections.reduce((n, s) => n + (s.waiting?.length ?? 0), 0)
+  const all = sections.reduce((n, s) => n + s.items.length, left)
   const spec: BoxSpec = {
     caption: captionOf(opt.caption, book),
+    busy: left ? `Pricing… ${all - left} of ${all}` : undefined,
     sections: sections.map(({ panel, summary: s }) => ({
       title: TITLE[panel],
       total: money(book, s.total, currency, s.ambiguous > 0 ? '≥ ' : ''),
@@ -124,12 +131,13 @@ function renderSummary(sections: Section[], width: number, height: number, measu
   }
   const away = Math.round(size * 1.5)
   const grid = gridRect(width, height)
+  const cells = [...sections[0].items.map((i) => i.box), ...(sections[0].waiting ?? [])]
   const place = (w: number, h: number) => {
     let x: number
-    let y = Math.max(0, Math.min(...sections[0].items.map((i) => i.box.y), height - h))
+    let y = Math.max(0, Math.min(...cells.map((b) => b.y), height - h))
     if (sections[0].panel === 'stash') {
       // Beside the stash panel; if there is no room, over its top-right corner.
-      const right = Math.max(opt.panelRight, ...sections[0].items.map((i) => i.box.x + i.box.w))
+      const right = Math.max(opt.panelRight, ...cells.map((b) => b.x + b.w))
       x = right + away
       if (x + w > width) x = Math.max(0, right - w)
     } else x = Math.max(0, grid.x - away - w)

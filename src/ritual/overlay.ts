@@ -4,14 +4,17 @@ import type { Frame } from '../core/capture'
 import { currencyIcons } from '../core/currency-icons'
 import { canvasMeasure } from '../core/draw'
 import { wireHover } from '../core/hover'
+import type { Rgba } from '../core/image'
+import type { PriceBook } from '../core/prices'
+import { redraw } from '../core/redraw'
 import { digitTemplates, ritualIcons } from '../data'
 import { ms, type Report, type Session } from '../session'
 import { readRitualFilter } from './filter'
 import { cellBox, COLS, ROWS } from './grid'
-import type { Reward } from './rewards'
-import { steadyReading } from './steady'
+import type { Reading, Reward } from './rewards'
+import { type Steady, steadyReading } from './steady'
 import { RitualReader } from './tone'
-import { renderRitual } from './view'
+import { renderPartial, renderRitual } from './view'
 
 export const FILTER_WARNING =
   'Your item filter is applied to the Ritual window: rewards it hides are greyed out, and some cannot be priced exactly. ' +
@@ -37,29 +40,60 @@ export async function priceRitual(s: Session, first: Frame): Promise<Report | nu
   const by = reader
   let reading = 0
   let unread: Frame | null = first
-  const got = await steadyReading(
-    async () => {
-      const frame = unread ?? (await s.capture.fresh())
-      unread = null
-      return s.current() ? frame : null
-    },
-    (img) => {
-      const from = performance.now()
-      const result = by.read(img, digitTemplates(img.height))
-      reading += performance.now() - from
-      return result
-    },
-  )
+  const icons = currencyIcons(s.ctx.getPoeVersion())
+  const measure = canvasMeasure()
+  const view = ({ width, height }: Rgba, book: PriceBook) => ({ width, height, book, currency: s.cfg.currency, caption: s.ctx.getLeague(), measure, icons })
+  const show = (svg: string, scale: number) => wireHover(s.ctx, s.showSvg(svg, scale), scale)
+
+  // The box fills up while the rewards are read, and never loses any: a frame
+  // can be read more than once.
+  let book: PriceBook | null = null
+  s.prices.then((p) => (book = p.book), () => undefined)
+  let best: Reading | null = null
+  let busy = 'Reading the rewards…'
+  const named = (r: Reading | null) => r?.rewards.filter((x) => x.items.length).length ?? 0
+  const drawing = redraw(() => {
+    const svg = best && book && s.current() && renderPartial(best.rewards, best.grid, view(first.img, book), busy)
+    if (svg) show(svg, first.scale)
+  })
+  const offer = (r: Reading | null) => {
+    if (!r || named(r) <= named(best)) return
+    best = { grid: r.grid, rewards: [...r.rewards] }
+    drawing.ask()
+  }
+  let got: Steady | null
+  try {
+    got = await steadyReading(
+      async () => {
+        const frame = unread ?? (await s.capture.fresh())
+        unread = null
+        return s.current() ? frame : null
+      },
+      async (img) => {
+        const from = performance.now()
+        const steps = by.steps(img, digitTemplates(img.height))
+        for (;;) {
+          const step = steps.next()
+          offer(step.value)
+          if (step.done) {
+            busy = 'Checking once more…'
+            reading += performance.now() - from
+            return step.value
+          }
+          await drawing.breathe()
+          if (!s.current()) return null
+        }
+      },
+    )
+  } finally {
+    drawing.stop()
+  }
   s.capture.close()
-  const { book, about } = await s.prices
+  const { book: prices, about } = await s.prices
   const { state } = await filter
   if (!got?.read || !s.current()) return null
   const { read, tries, frame } = got
-  const { img, scale } = frame
-  const svg = renderRitual(read.rewards, read.grid, {
-    width: img.width, height: img.height, book, currency: s.cfg.currency, caption: s.ctx.getLeague(), measure: canvasMeasure(), icons: currencyIcons(s.ctx.getPoeVersion()),
-  })
-  wireHover(s.ctx, s.showSvg(svg, scale), scale)
+  show(renderRitual(read.rewards, read.grid, view(frame.img, prices)), frame.scale)
   if (state === 'on') s.warn(FILTER_WARNING)
   if (by.gain) void s.shift.set(by.gain === 1 ? null : { gain: by.gain }).catch(() => undefined)
   const log = [
