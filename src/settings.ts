@@ -12,7 +12,7 @@ export interface Config {
   // Stash and inventory
   /** Cells whose stack is worth less than this many exalted orbs get no label. */
   minLabel: number
-  /** Mark cells that hold no recognised exchange item with a "?". */
+  /** Mark items that were not recognised with a "?", those without a price with a "–". */
   showUnknown: boolean
   /** The tab total and most valuable stacks, beside the stash. */
   showSummary: boolean
@@ -30,7 +30,7 @@ export const DEFAULT_CONFIG: Config = {
   currency: 'auto',
   dismissOnClick: true,
   minLabel: 0,
-  showUnknown: false,
+  showUnknown: true,
   showSummary: true,
   inventory: true,
   showUnit: true,

@@ -29,7 +29,7 @@ It works in **any tab type**: normal and quad tabs as well as special (affinity)
 - Each label is the **total** for the stack: the stack size times the price of one item. Stacks worth a divine or more are **gold**.
 - **Blue labels with ≥** are lower bounds: uncut gems share one icon across levels (and a few runes share one icon), so such a stack is valued at the cheapest item it can be. Greater and Perfect orbs share their base orb's icon too, but the tier mark in the cell's corner (II, III) tells them apart.
 - The box beside the stash has the tab total and the most valuable items in it, each item's stacks added up, and the same for the inventory below it. With only the inventory open, the box is beside that. The league the prices are for (the league selected in Scalpel) is at its top. **Hover a row** to outline that item's slots in the stash.
-- Items that are not traded on the currency exchange (gear, uniques...), that poe.ninja does not list, or that the plugin cannot tell apart with confidence get no label. Turn on **Mark items without a price** to see them with a ?.
+- **?** marks items that are not traded on the currency exchange (gear, uniques...), that poe.ninja does not list, or that the plugin cannot tell apart with confidence; **–** marks recognised ones without a price. **Mark items without a price** turns both off.
 
 Every item poe.ninja tracks on PoE2's currency exchange: currency, fragments, Abyss, uncut and lineage gems, essences, soul cores, idols, runes, Verisium, Ritual, Expedition, Delirium and Breach items, the same categories Scalpel's Price Check uses. Other exchange items (Forgemarks, Wombgifts...) are recognised too and marked "–" when Scalpel's price data has no price for them.
 

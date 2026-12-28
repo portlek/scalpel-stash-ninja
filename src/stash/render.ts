@@ -49,7 +49,7 @@ export interface Section {
   cell: number
 }
 
-/** A label at the bottom of every priced cell, and the summary beside the
+/** A label at the bottom of every cell, and the summary beside the
  *  stash, with a total for each panel. */
 export function renderPrices(
   sections: Section[],
@@ -70,16 +70,17 @@ function renderLabels({ items, cell }: Section, measure: Measure, opt: RenderOpt
   const divine = opt.book.rates.divine ?? Infinity
   for (const it of items) {
     const { x, y, w, h } = it.box
+    let text: string
+    let color: string
     if (it.total === null) {
-      if (opt.showUnknown) {
-        const q = it.status === 'unpriced' ? '–' : '?'
-        parts.push(textLine(x + w - size * 0.75, y + h - size * 0.35, q, size, COLOR.warn, true))
-      }
-      continue
+      if (!opt.showUnknown) continue
+      text = it.status === 'unpriced' ? '–' : '?'
+      color = COLOR.warn
+    } else {
+      if (it.total < opt.minLabel) continue
+      text = (it.status === 'ambiguous' ? '≥' : '') + formatValue(opt.book, it.total, opt.currency)
+      color = it.status === 'ambiguous' ? COLOR.guess : it.total >= divine ? COLOR.rich : COLOR.text
     }
-    if (it.total < opt.minLabel) continue
-    const text = (it.status === 'ambiguous' ? '≥' : '') + formatValue(opt.book, it.total, opt.currency)
-    const color = it.status === 'ambiguous' ? COLOR.guess : it.total >= divine ? COLOR.rich : COLOR.text
     // Shrink long labels to the cell width.
     const fit = Math.min(size, Math.floor((size * (w - 4)) / Math.max(1, measure(text, size, true))))
     const boxH = Math.round(fit * 1.25)
