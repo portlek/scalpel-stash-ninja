@@ -1,11 +1,12 @@
 /** Telling the windows apart, on every picture in testdata/. */
 import { readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { COLOR, svg } from '../src/core/draw'
 import type { Rgba } from '../src/core/image'
 import { applyCurve } from '../src/core/tone'
 import { stashIcons } from '../src/data'
 import { findWindow, look } from '../src/find-window'
-import { exchangeFrame, ritualFrame, runesFrame, SHIFTS, stashFrame } from './support'
+import { asSharp, exchangeFrame, ritualFrame, runesFrame, SHIFTS, stashFrame, svgInput } from './support'
 
 const icons = stashIcons()
 const names = (dir: string) => readdirSync(`testdata/${dir}`).filter((f) => /\.(png|webp)$/.test(f))
@@ -48,6 +49,34 @@ describe('the open window', () => {
   it('is none on an empty screen', () => {
     expect(see({ width: 1920, height: 1080, data: new Uint8ClampedArray(1920 * 1080 * 4) }).found.window).toBeNull()
   })
+})
+
+/** `img` with the line that says what the plugin is doing (core/status.ts). */
+async function underStatus(img: Rgba): Promise<Rgba> {
+  const { width, height } = img
+  const [w, h, y] = [420, 60, height * 0.012]
+  const line =
+    `<rect x="${(width - w) / 2}" y="${y}" width="${w}" height="${h}" rx="14" fill="${COLOR.panel}" stroke="${COLOR.border}"/>` +
+    `<text x="${width / 2}" y="${y + 38}" text-anchor="middle" font-size="22" fill="${COLOR.text}">Looking for an open window…</text>`
+  const data = await asSharp(img).composite([{ input: svgInput(svg(width, height, [line])) }]).raw().toBuffer()
+  return { width, height, data: new Uint8ClampedArray(data.buffer, data.byteOffset, data.byteLength) }
+}
+
+// It is about as navy as the background of the items.
+describe('the plugin\'s own line at the top of a capture', () => {
+  it('is not taken for a window', async () => {
+    const empty = { width: 1920, height: 1080, data: new Uint8ClampedArray(1920 * 1080 * 4) }
+    for (const img of [empty, await stashFrame('breach-tab-hdr')]) expect(see(await underStatus(img)).found.window).toBeNull()
+  })
+
+  it('changes nothing about the window that is open', async () => {
+    const items = (img: Rgba) => {
+      const { found } = see(img)
+      return found.window === 'stash' ? found.panels.stash.items.length : found.window
+    }
+    const frames = [await stashFrame('currency-tab-live'), await stashFrame('currency-tab-hdr'), await ritualFrame('favours-live-1440p.webp', 1440), await runesFrame('runeshape1'), await exchangeFrame('want-essences')]
+    for (const img of frames) expect(items(await underStatus(img))).toBe(items(img))
+  }, 30_000)
 })
 
 describe('findWindow', () => {

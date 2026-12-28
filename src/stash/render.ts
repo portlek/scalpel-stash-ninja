@@ -14,13 +14,13 @@ export function renderPending(panels: Box[][], width: number, height: number, ca
     const size = Math.max(11, Math.round(height * 0.014))
     const top = Math.min(...boxes.map((b) => b.y))
     const left = Math.min(...boxes.map((b) => b.x))
-    parts.push(textLine(left, top - size * 0.6, caption, size, COLOR.pending, false))
+    parts.push(textLine(left, top - size * 0.6, caption, size, COLOR.dim, false))
   }
   return svg(width, height, parts)
 }
 
 const outline = (b: Box) =>
-  `<rect x="${b.x + 1}" y="${b.y + 1}" width="${b.w - 2}" height="${b.h - 2}" fill="none" stroke="${COLOR.pending}" stroke-width="2" stroke-dasharray="4 3"/>`
+  `<rect x="${b.x + 1}" y="${b.y + 1}" width="${b.w - 2}" height="${b.h - 2}" fill="none" stroke="${COLOR.dim}" stroke-width="2" stroke-dasharray="4 3"/>`
 
 function textLine(x: number, y: number, text: string, size: number, color: string, bold: boolean): string {
   return (

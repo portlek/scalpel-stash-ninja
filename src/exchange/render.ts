@@ -20,7 +20,6 @@ export interface Item {
 export const MIN_MARGIN = 0.05
 /** From here on a margin is drawn in green. */
 const GOOD_MARGIN = 0.2
-const GREEN = '#55c45a'
 /** Rows in the list. */
 const TOP = 12
 /** From the tiles' right edge past the scroll bar and the window's frame, and
@@ -28,7 +27,7 @@ const TOP = 12
 const FRAME = 48 / 1440
 const TABS = 325 / 1440
 
-const marginColor = (f: Flip) => (f.margin >= GOOD_MARGIN ? GREEN : COLOR.text)
+const marginColor = (f: Flip) => (f.margin >= GOOD_MARGIN ? COLOR.good : COLOR.text)
 
 /** What the flips are ordered by. At first by what they could bring in an hour:
  *  a large margin on something hardly traded is worth little. */

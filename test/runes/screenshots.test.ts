@@ -15,7 +15,7 @@ import { readRewards } from '../../src/runes/read'
 import { findList, findRows, listPart } from '../../src/runes/rows'
 import { steadyFrame } from '../../src/runes/steady'
 import { DEFAULT_CONFIG } from '../../src/settings'
-import { asSharp, nodeOcr, runesFrame as load } from '../support'
+import { asSharp, nodeOcr, runesFrame as load, svgInput } from '../support'
 import { CASES, runesPrices } from './cases'
 
 const entries = runesPrices()
@@ -53,7 +53,7 @@ describe('screenshots', () => {
       const { labels } = priceLabels(readings, book, DEFAULT_CONFIG)
       const svg = renderSvg(labels, img.width, img.height, roughMeasure, 'Runes of Aldur', currencyIcons(2))
       await asSharp(img)
-        .composite([{ input: Buffer.from(svg), top: 0, left: 0 }])
+        .composite([{ input: svgInput(svg), top: 0, left: 0 }])
         .png()
         .toFile(`test-output/${name}.png`)
       expect(got).toEqual(expected)

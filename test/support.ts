@@ -11,6 +11,10 @@ import { type Curve, linear, srgb } from '../src/core/tone'
 export const asSharp = (img: Rgba): Sharp =>
   sharp(Buffer.from(img.data.buffer, img.data.byteOffset, img.data.byteLength), { raw: { width: img.width, height: img.height, channels: 4 } })
 
+/** An overlay's SVG for sharp, which knows no CSS variables: with their
+ *  fallbacks, Scalpel's default theme. */
+export const svgInput = (svg: string) => Buffer.from(svg.replace(/var\(--[\w-]+, ((?:[^()]|\([^()]*\))*)\)/g, '$1'))
+
 /** A picture as it is, or first taken through `change`. */
 export async function picture(file: string, change: (s: Sharp) => Sharp = (s) => s): Promise<Rgba> {
   const { data, info } = await change(sharp(`testdata/${file}`)).ensureAlpha().raw().toBuffer({ resolveWithObject: true })

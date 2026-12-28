@@ -4,18 +4,23 @@ import type { Box } from './image'
 
 export const FONT = "'Segoe UI', Arial, sans-serif"
 
-/** Headings: the nearest to the game's own letters that every PC has. */
-export const TITLE_FONT = "'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif"
-
+/** Scalpel's design tokens, so that what is drawn follows the theme picked in
+ *  Scalpel; with the default theme's values for where there are none. The two
+ *  that say something about a price are the same in every theme. */
 export const COLOR = {
-  text: '#ece5d8',
+  text: 'var(--text, #e0d8cc)',
+  dim: 'var(--text-dim, #9e9480)',
+  accent: 'var(--accent, #c8a96e)',
+  accentDim: 'var(--accent-dim, rgba(200, 169, 110, 0.3))',
+  warn: 'var(--warn, #e67e22)',
+  good: 'var(--match-hover, #55c45a)',
+  panel: 'var(--bg-solid-translucent, rgba(23, 24, 33, 0.95))',
+  card: 'var(--bg-card, #23232e)',
+  border: 'var(--border, rgba(56, 56, 77, 0.5))',
   /** Worth a divine or more. */
-  rich: '#ffd36b',
+  rich: '#ffc83c',
   /** The picture fits several items: a lower bound, or a range. */
   guess: '#8fc7ff',
-  warn: '#ff9a3c',
-  dim: '#a59c8c',
-  pending: '#8a8f98',
 }
 
 export function el(style: string, text = ''): HTMLDivElement {
@@ -27,8 +32,7 @@ export function el(style: string, text = ''): HTMLDivElement {
 
 /** CSS of a short message over the game, framed as the box is (box.ts). */
 export const TOAST =
-  'padding:9px 14px;background:linear-gradient(#211b14,#0c0a08);border:2px solid #9a7a42;outline:1px solid rgba(201,164,92,0.35);outline-offset:-6px;' +
-  `box-shadow:0 0 0 2px rgba(0,0,0,0.5);font:600 14px/1.4 ${FONT}`
+  `padding:8px 14px;background:${COLOR.panel};border:1px solid ${COLOR.border};border-radius:var(--radius, 10px);font:600 13px/1.4 ${FONT}`
 
 /** Text width in px for a font size and weight. */
 export type Measure = (text: string, size: number, bold: boolean) => number
@@ -52,18 +56,18 @@ export function svg(width: number, height: number, parts: string[]): string {
 }
 
 /** A price on an item: a dark plate `box` with `text` in its middle, edged in
- *  gold where it is worth a divine or more. */
+ *  the text's colour where that says something about the price. */
 export function plate({ x, y, w, h }: Box, text: string, size: number, color: string): string {
-  const edge = color === COLOR.rich ? 'rgba(255,211,107,0.6)' : color === COLOR.guess ? 'rgba(143,199,255,0.45)' : 'rgba(255,240,210,0.16)'
+  const edge = color === COLOR.rich || color === COLOR.guess ? `stroke="${color}" stroke-opacity="0.5"` : `stroke="${COLOR.border}"`
   return (
-    `<rect x="${(x + 0.5).toFixed(1)}" y="${(y + 0.5).toFixed(1)}" width="${(w - 1).toFixed(1)}" height="${(h - 1).toFixed(1)}" rx="${Math.round(size * 0.2)}" fill="rgba(12,10,8,0.86)" stroke="${edge}" stroke-width="1"/>` +
+    `<rect x="${(x + 0.5).toFixed(1)}" y="${(y + 0.5).toFixed(1)}" width="${(w - 1).toFixed(1)}" height="${(h - 1).toFixed(1)}" rx="${Math.round(size * 0.25)}" fill="${COLOR.panel}" ${edge} stroke-width="1"/>` +
     `<text x="${(x + w / 2).toFixed(1)}" y="${(y + h / 2 + size * 0.36).toFixed(1)}" text-anchor="middle" font-family="${FONT}" font-size="${size}" font-weight="700" fill="${color}">${esc(text)}</text>`
   )
 }
 
 /** The "refresh" arrow, turning around (`x`, `y`). Each drawing goes on where
  *  the last one was, so that it does not jump when results are added. */
-export function turning(x: number, y: number, r: number, color: string = COLOR.rich): string {
+export function turning(x: number, y: number, r: number, color: string = COLOR.accent): string {
   const at = Math.round((performance.now() % 1000) * 0.36)
   const n = (v: number) => (v * r).toFixed(1)
   // Three quarters of a circle and a bit, with its head at the end.

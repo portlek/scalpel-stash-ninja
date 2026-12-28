@@ -1,10 +1,10 @@
 /**
- * The box beside a game window: a framed panel in the game's bronze and gold,
- * with sections of rows. Every window's list is drawn by this one, as SVG in
+ * The box beside a game window: a panel that looks like Scalpel's own, with
+ * sections of rows. Every window's list is drawn by this one, as SVG in
  * frame px. What a row stands for is outlined while it is hovered (hover.ts).
  */
 
-import { COLOR, esc, FONT, type Measure, TITLE_FONT, turning } from './draw'
+import { COLOR, esc, FONT, type Measure, turning } from './draw'
 import { HOVER } from './hover'
 import type { Box } from './image'
 import { convert, type Currency, formatAmount, type PriceBook, type Unit, UNIT_SHORT } from './prices'
@@ -69,39 +69,20 @@ export function captionOf(league: string, book: PriceBook): string {
   return divine && exalted ? `${league} · 1 div = ${formatAmount(divine / exalted)} ex` : league
 }
 
-const GOLD = '#c9a45c'
-const DEFS =
-  '<defs>' +
-  '<linearGradient id="sn-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#211b14"/><stop offset="0.25" stop-color="#14110d"/><stop offset="1" stop-color="#0c0a08"/></linearGradient>' +
-  '<linearGradient id="sn-frame" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d9b56a"/><stop offset="0.5" stop-color="#7d6033"/><stop offset="1" stop-color="#b58f4c"/></linearGradient>' +
-  `<linearGradient id="sn-line" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${GOLD}" stop-opacity="0"/><stop offset="0.5" stop-color="${GOLD}" stop-opacity="0.9"/><stop offset="1" stop-color="${GOLD}" stop-opacity="0"/></linearGradient>` +
-  `<linearGradient id="sn-bar" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="${GOLD}" stop-opacity="0.26"/><stop offset="1" stop-color="${GOLD}" stop-opacity="0.05"/></linearGradient>` +
-  '</defs>'
+const NAME = 'Stash Ninja'
 
-const diamond = (x: number, y: number, r: number, fill = GOLD) => `<path d="M${x} ${y - r}L${x + r} ${y}L${x} ${y + r}L${x - r} ${y}Z" fill="${fill}"/>`
-
-/** The panel itself: a dark plate in a double frame with worked corners. */
-function frame(x: number, y: number, w: number, h: number, size: number): string {
-  const thick = Math.max(2, Math.round(size / 7))
-  const inset = thick + Math.max(2, Math.round(size / 5))
-  const arm = Math.round(size * 1.5)
-  const corner = (cx: number, cy: number, dx: 1 | -1, dy: 1 | -1) =>
-    `<path d="M${cx + dx * arm} ${cy}H${cx}V${cy + dy * arm}" fill="none" stroke="#f0d08a" stroke-width="${thick}"/>` + diamond(cx, cy, thick * 1.9, '#f0d08a')
+/** The panel itself, with a band of `head` px at its top for the names. */
+function frame(x: number, y: number, w: number, h: number, head: number, size: number): string {
+  const r = Math.round(size * 0.6)
   return (
-    `<rect ${HOVER.box}="1" x="${x}" y="${y}" width="${w}" height="${h}" fill="url(#sn-bg)" fill-opacity="0.97" stroke="rgba(0,0,0,0.6)" stroke-width="${thick * 3}" paint-order="stroke"/>` +
-    `<rect x="${x + thick / 2}" y="${y + thick / 2}" width="${w - thick}" height="${h - thick}" fill="none" stroke="url(#sn-frame)" stroke-width="${thick}"/>` +
-    `<rect x="${x + inset}" y="${y + inset}" width="${w - 2 * inset}" height="${h - 2 * inset}" fill="none" stroke="${GOLD}" stroke-opacity="0.3" stroke-width="1"/>` +
-    corner(x + thick / 2, y + thick / 2, 1, 1) +
-    corner(x + w - thick / 2, y + thick / 2, -1, 1) +
-    corner(x + thick / 2, y + h - thick / 2, 1, -1) +
-    corner(x + w - thick / 2, y + h - thick / 2, -1, -1)
+    `<rect ${HOVER.box}="1" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${COLOR.panel}"/>` +
+    `<path d="M${x} ${y + head}V${y + r}a${r} ${r} 0 0 1 ${r} ${-r}H${x + w - r}a${r} ${r} 0 0 1 ${r} ${r}V${y + head}Z" fill="${COLOR.card}"/>` +
+    rule(x, y + head, w) +
+    `<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="${r}" fill="none" stroke="${COLOR.border}"/>`
   )
 }
 
-/** A line that fades out at both ends, with a diamond in its middle. A rect:
- *  a gradient does not show on a line without height. */
-const rule = (x: number, y: number, w: number, size: number) =>
-  `<rect x="${x}" y="${y}" width="${w}" height="${Math.max(1, Math.round(size / 12))}" fill="url(#sn-line)"/>` + diamond(x + w / 2, y + 0.5, Math.round(size * 0.24))
+const rule = (x: number, y: number, w: number) => `<rect x="${x}" y="${y}" width="${w}" height="1" fill="${COLOR.border}"/>`
 
 /** Text cut to `room` px, with an ellipsis. */
 function cut(text: string, room: number, width: (s: string) => number): string {
@@ -173,12 +154,15 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
   const flex = Math.max(0, rows[0]?.cells.findIndex((c) => c.flex) ?? 0)
   const inner = () => cols.reduce((a, b) => a + b, 0) + Math.max(0, columns - 1) * gap
   const caption = spec.busy ?? spec.caption
-  const title = measure('STASH NINJA', large, true) * 1.25
+  // Headings are small capitals set wide, as in Scalpel's settings; totals are on a pill.
+  const heading = (t: string) => measure(t.toUpperCase(), small, true) + t.length * small * 0.12
+  const edge = Math.round(size * 0.45)
+  const pill = Math.round(size * 0.65)
   const others = Math.max(
-    title + (spec.busy ? large * 3 : 0),
+    measure(NAME, large, true) + (spec.busy ? large * 2 : 0),
     measure(caption, small, false),
     ...spec.sections.flatMap((s) => [
-      measure(s.title, large, true) * 1.05 + 2 * gap + width(s.total ?? [], large, true),
+      heading(s.title) + 2 * gap + width(s.total ?? [], large, true) + 2 * pill,
       ...notes(s).map((n) => measure(n, small, false)),
       ...(s.foot ?? []).map((f) => measure(f, small, false)),
     ]),
@@ -190,10 +174,12 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
   // Room to spare goes to the names, and what is missing is taken from them.
   if (columns) cols[flex] = Math.max(size * 3, cols[flex] + w - inner())
 
-  const head = Math.round(pad * 0.9 + large * 1.1 + small * 1.7 + size * 0.7)
+  const band = Math.round(pad * 1.2 + large * 1.1 + small * 1.1)
+  const head = band + Math.round(size * 0.7)
+  const titled = Math.round(large * 1.9)
   const headed = Math.round(small * 1.9)
   const sectionHeight = (s: BoxSection) =>
-    Math.round(large * 1.6) + notes(s).length * Math.round(small * 1.6) + (s.columns && s.rows.length ? headed : 0) + s.rows.length * line + (s.foot ?? []).length * Math.round(small * 1.55) + (s.rows.length ? Math.round(size * 0.3) : 0)
+    titled + notes(s).length * Math.round(small * 1.6) + (s.columns && s.rows.length ? headed : 0) + s.rows.length * line + (s.foot ?? []).length * Math.round(small * 1.55) + (s.rows.length ? Math.round(size * 0.3) : 0)
   const between = Math.round(size * 1.1)
   const h = head + spec.sections.reduce((sum, s) => sum + sectionHeight(s), 0) + (spec.sections.length - 1) * between + Math.round(pad * 0.95)
 
@@ -202,29 +188,35 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
   const x = Math.round(spot.x)
   const y = Math.round(spot.y)
   const left = x + pad
-  const mid = x + total.w / 2
-  const out = [DEFS, frame(x, y, total.w, total.h, size)]
+  const out = [frame(x, y, total.w, total.h, band, size)]
 
-  let top = y + Math.round(pad * 0.9)
+  let top = y + Math.round(pad * 0.6)
   out.push(
-    `<text x="${mid}" y="${top + Math.round(large * 0.85)}" text-anchor="middle" font-family="${TITLE_FONT}" font-size="${large}" font-weight="700" letter-spacing="${(large * 0.12).toFixed(1)}" fill="${COLOR.rich}">STASH NINJA</text>`,
-    `<text x="${mid}" y="${top + Math.round(large * 1.1 + small)}" text-anchor="middle" font-family="${FONT}" font-size="${small}" fill="${spec.busy ? COLOR.rich : COLOR.dim}">${esc(cut(caption, w, (s) => measure(s, small, false)))}</text>`,
-    rule(left, y + head - Math.round(size * 0.35), w, size),
+    `<text x="${left}" y="${top + Math.round(large * 0.85)}" font-family="${FONT}" font-size="${large}" font-weight="700" fill="${COLOR.accent}">${NAME}</text>`,
+    `<text x="${left}" y="${top + Math.round(large * 1.1 + small)}" font-family="${FONT}" font-size="${small}" fill="${spec.busy ? COLOR.text : COLOR.dim}">${esc(cut(caption, w, (s) => measure(s, small, false)))}</text>`,
   )
-  if (spec.busy) out.push(turning(mid + title / 2 + large * 0.9, top + large * 0.52, large * 0.42))
+  if (spec.busy) out.push(turning(left + w - large * 0.5, top + large * 0.52, large * 0.42))
   top = y + head
   let k = 0
   spec.sections.forEach((s, i) => {
     if (i) {
-      out.push(rule(left, top + Math.round(between * 0.5), w, size))
+      out.push(rule(x, top + Math.round(between * 0.5), total.w))
       top += between
     }
-    const base = top + Math.round(large * 1.15)
+    const middle = top + Math.round(titled * 0.45)
     out.push(
-      `<text x="${left}" y="${base}" font-family="${TITLE_FONT}" font-size="${large}" font-weight="700" letter-spacing="${(large * 0.03).toFixed(1)}" fill="${GOLD}">${esc(s.title)}</text>`,
+      `<text x="${left}" y="${middle + Math.round(small * 0.36)}" font-family="${FONT}" font-size="${small}" font-weight="700" letter-spacing="${(small * 0.12).toFixed(1)}" fill="${COLOR.accent}">${esc(s.title.toUpperCase())}</text>`,
     )
-    if (s.total) out.push(draw(s.total, left + w - width(s.total, large, true), base, large, COLOR.rich, true))
-    top += Math.round(large * 1.6)
+    if (s.total) {
+      const wide = width(s.total, large, true)
+      const end = left + w + edge
+      const high = Math.round(large * 1.5)
+      out.push(
+        `<rect x="${(end - wide - 2 * pill).toFixed(1)}" y="${middle - Math.round(high / 2)}" width="${(wide + 2 * pill).toFixed(1)}" height="${high}" rx="${high / 2}" fill="rgba(0,0,0,0.3)"/>`,
+        draw(s.total, end - pill - wide, middle + Math.round(large * 0.36), large, COLOR.rich, true),
+      )
+    }
+    top += titled
     for (const note of notes(s)) {
       out.push(`<text x="${left}" y="${top + Math.round(small * 0.9)}" font-family="${FONT}" font-size="${small}" fill="${COLOR.dim}">${esc(note)}</text>`)
       top += Math.round(small * 1.6)
@@ -237,9 +229,9 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
         const start = s.rows[0].cells[c]?.right ? at + cols[c] - wide : at
         const text = (name: string, color: string, weight: number) =>
           `<text x="${start.toFixed(1)}" y="${base}" font-family="${FONT}" font-size="${small}" font-weight="${weight}" fill="${color}">${esc(name)}</text>`
-        if (typeof column === 'string') out.push(text(column, GOLD, 400))
+        if (typeof column === 'string') out.push(text(column, COLOR.dim, 400))
         else {
-          const color = column.active ? COLOR.rich : GOLD
+          const color = column.active ? COLOR.accent : COLOR.dim
           const tip = start + wide - small * 0.4
           const area = { x: Math.min(at, start) - gap / 2, w: Math.max(cols[c], wide) + gap }
           out.push(
@@ -251,10 +243,10 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
       })
       top += headed
     }
-    const edge = Math.round(size * 0.45)
+    const round = Math.round(size * 0.25)
     s.rows.forEach((r, n) => {
-      if (n % 2 === 0) out.push(`<rect x="${left - edge}" y="${top}" width="${w + 2 * edge}" height="${line}" fill="rgba(255,240,210,0.035)"/>`)
-      if (r.share) out.push(`<rect x="${left - edge}" y="${top}" width="${Math.max(2, Math.round((w + 2 * edge) * Math.min(1, r.share)))}" height="${line}" fill="url(#sn-bar)"/>`)
+      if (n % 2 === 0) out.push(`<rect x="${left - edge}" y="${top}" width="${w + 2 * edge}" height="${line}" rx="${round}" fill="rgba(0,0,0,0.2)"/>`)
+      if (r.share) out.push(`<rect x="${left - edge}" y="${top}" width="${Math.max(2, Math.round((w + 2 * edge) * Math.min(1, r.share)))}" height="${line}" rx="${round}" fill="${COLOR.accent}" fill-opacity="0.14"/>`)
       let at = left
       const cells = r.cells.map((c, j) => {
         const runs = j === flex ? fitted(c.runs, cols[j]) : c.runs
@@ -263,7 +255,7 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
         return draw(runs, start, top + Math.round(line / 2 + size * 0.36), size, c.color ?? COLOR.text, c.bold)
       })
       out.push(
-        `<g ${HOVER.row}="${k}"${r.faded ? ' opacity="0.6"' : ''}><rect x="${left - edge}" y="${top}" width="${w + 2 * edge}" height="${line}" fill="transparent" pointer-events="all"/>${cells.join('')}</g>`,
+        `<g ${HOVER.row}="${k}"${r.faded ? ' opacity="0.6"' : ''}><rect x="${left - edge}" y="${top}" width="${w + 2 * edge}" height="${line}" rx="${round}" fill="transparent" pointer-events="all"/>${cells.join('')}</g>`,
         `<g ${HOVER.highlight}="${k}" style="display:none">${r.marks.map((b) => mark(b, size)).join('')}</g>`,
       )
       top += line
@@ -290,6 +282,6 @@ function mark(b: Box, size: number): string {
   const glow = Math.max(2, Math.round(size / 5))
   return (
     `<rect x="${b.x - glow}" y="${b.y - glow}" width="${b.w + 2 * glow}" height="${b.h + 2 * glow}" rx="${glow}" ` +
-    `fill="rgba(255,211,107,0.16)" stroke="${COLOR.rich}" stroke-width="${glow}"/>`
+    `fill="${COLOR.accent}" fill-opacity="0.16" stroke="${COLOR.accent}" stroke-width="${glow}"/>`
   )
 }

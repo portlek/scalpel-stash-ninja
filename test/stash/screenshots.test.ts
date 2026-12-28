@@ -19,7 +19,7 @@ import { calibrate } from '../../src/stash/calibrate'
 import { stashRight } from '../../src/stash/detect'
 import { HOVER } from '../../src/core/hover'
 import { renderPrices } from '../../src/stash/render'
-import { asSharp, nodeOcr, prices, stashFrame as load } from '../support'
+import { asSharp, nodeOcr, prices, stashFrame as load, svgInput } from '../support'
 
 const icons = stashIcons()
 const book = priceBook(prices('prices.json'), 2)
@@ -70,7 +70,7 @@ async function run(name: string): Promise<{ img: Rgba; a: Analysis }> {
 async function save(img: Rgba, svg: string, file: string): Promise<void> {
   // sharp extracts before it composites: composite first, then crop.
   const drawn = await asSharp(img)
-    .composite([{ input: Buffer.from(svg) }])
+    .composite([{ input: svgInput(svg) }])
     .png()
     .toBuffer()
   await sharp(drawn).extract({ left: 0, top: 0, width: 1500, height: 1250 }).toFile(file)

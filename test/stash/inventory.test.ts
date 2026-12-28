@@ -16,7 +16,7 @@ import { stashRight } from '../../src/stash/detect'
 import { findInventory, gridRect } from '../../src/stash/inventory'
 import { findPanels, type Panels } from '../../src/stash/panels'
 import { renderPrices, type Section } from '../../src/stash/render'
-import { asSharp, prices, stashFrame as load } from '../support'
+import { asSharp, prices, stashFrame as load, svgInput } from '../support'
 
 const icons = stashIcons()
 const book = priceBook(prices('prices.json'), 2)
@@ -69,7 +69,7 @@ async function draw(img: Rgba, p: Panels, file: string): Promise<string> {
     book, currency: 'auto', minLabel: 0, showUnknown: true, showSummary: true, caption: 'Test', panelRight: stashRight(W, H),
   })
   mkdirSync('test-output', { recursive: true })
-  await asSharp(img).composite([{ input: Buffer.from(svg) }]).png().toFile(`test-output/${file}.png`)
+  await asSharp(img).composite([{ input: svgInput(svg) }]).png().toFile(`test-output/${file}.png`)
   return svg
 }
 
@@ -87,8 +87,8 @@ describe('stash and inventory', () => {
     expect(stash).toContain('2x Betrayal of Aldur')
     expect(stash).toContain('5x Ire of Aldur')
     const svg = await draw(both, p, 'inventory-both')
-    expect(svg).toMatch(/>Stash<.*?>≥ [^<]+<.*?>div</)
-    expect(svg).toMatch(/>Inventory<.*?>[\d.]+<.*?>div</)
+    expect(svg).toMatch(/>STASH<.*?>≥ [^<]+<.*?>div</)
+    expect(svg).toMatch(/>INVENTORY<.*?>[\d.]+<.*?>div</)
   }, 60_000)
 
   it("reads a Titan's extra cells, wherever the block's frame puts them", async () => {

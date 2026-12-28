@@ -14,10 +14,10 @@ export interface Status {
 
 export function mountStatus(container: HTMLElement): Status {
   const box = el(
-    `position:absolute;left:50%;top:1.2%;transform:translateX(-50%);display:none;align-items:center;gap:10px;white-space:nowrap;pointer-events:none;color:${COLOR.rich};${TOAST}`,
+    `position:absolute;left:50%;top:1.2%;transform:translateX(-50%);display:none;align-items:center;gap:10px;white-space:nowrap;pointer-events:none;color:${COLOR.text};${TOAST}`,
   )
   box.setAttribute('role', 'status')
-  const spinner = el(`width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,211,107,0.25);border-top-color:${COLOR.rich}`)
+  const spinner = el(`width:13px;height:13px;border-radius:50%;border:2px solid ${COLOR.accentDim};border-top-color:${COLOR.accent}`)
   const label = el('')
   box.append(spinner, label)
   container.append(box)

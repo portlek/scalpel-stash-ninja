@@ -8,7 +8,7 @@ import { type Reading, rewardSteps } from '../../src/ritual/rewards'
 import { sameRewards } from '../../src/ritual/steady'
 import { RitualReader } from '../../src/ritual/tone'
 import { renderPartial } from '../../src/ritual/view'
-import { ritualFrame } from '../support'
+import { ritualFrame, svgInput } from '../support'
 
 const icons = ritualIcons()
 const read = (img: Rgba) => new RitualReader(icons).read(img, digitTemplates(img.height))
@@ -16,7 +16,7 @@ const names = (r: Reading | null) => r?.rewards.map((x) => `${x.col},${x.row} ${
 
 async function under(img: Rgba, svg: string): Promise<Rgba> {
   const raw = { width: img.width, height: img.height, channels: 4 as const }
-  const data = await sharp(Buffer.from(img.data), { raw }).composite([{ input: Buffer.from(svg) }]).raw().toBuffer()
+  const data = await sharp(Buffer.from(img.data), { raw }).composite([{ input: svgInput(svg) }]).raw().toBuffer()
   return { ...img, data: new Uint8ClampedArray(data) }
 }
 

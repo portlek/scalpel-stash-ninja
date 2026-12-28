@@ -1,6 +1,6 @@
 /** What to draw next to each reward row, and drawing it as SVG. */
 
-import { esc, FONT, type Measure, svg, turning } from '../core/draw'
+import { COLOR, esc, FONT, type Measure, svg, turning } from '../core/draw'
 import type { Pair } from '../core/pairs'
 import { convert, formatAmount, type PriceBook, type Unit, UNIT_SHORT } from '../core/prices'
 import type { Config } from '../settings'
@@ -22,25 +22,18 @@ export interface Label {
   tone: Tone
 }
 
-export const TONE_COLOR: Record<Tone, string> = {
-  best: '#55c45a',
-  normal: '#e0d8cc',
-  unknown: '#e67e22',
-  pending: '#9e9480',
+const TONE_COLOR: Record<Tone, string> = {
+  best: COLOR.good,
+  normal: COLOR.text,
+  unknown: COLOR.warn,
+  pending: COLOR.dim,
 }
 
 const TONE_BORDER: Record<Tone, string> = {
-  best: '#4caf50',
-  normal: 'rgba(200,169,110,0.45)',
-  unknown: '#e67e22',
-  pending: 'rgba(56,56,77,0.75)',
-}
-
-const TONE_FILL: Record<Tone, string> = {
-  best: '#1a2b20',
-  normal: 'rgba(23,24,33,0.94)',
-  unknown: 'rgba(23,24,33,0.94)',
-  pending: 'rgba(23,24,33,0.88)',
+  best: COLOR.good,
+  normal: COLOR.accentDim,
+  unknown: COLOR.warn,
+  pending: COLOR.border,
 }
 
 /** The poe.ninja names the readings match, to look up their trade volume. */
@@ -143,8 +136,8 @@ export function renderSvg(
     const base = top(labels[0]) - Math.round(capSize * 0.45)
     if (busy) parts.push(turning(x + capSize * 0.5, base - capSize * 0.36, capSize * 0.42))
     parts.push(
-      `<text x="${x + (busy ? Math.round(capSize * 1.4) : 0)}" y="${base}" font-family="${FONT}" font-size="${capSize}" fill="#c8a96e" ` +
-        `stroke="rgba(23,24,33,0.92)" stroke-width="${Math.max(2, Math.round(capSize / 4))}" paint-order="stroke">${esc(caption)}</text>`,
+      `<text x="${x + (busy ? Math.round(capSize * 1.4) : 0)}" y="${base}" font-family="${FONT}" font-size="${capSize}" fill="${COLOR.accent}" ` +
+        `stroke="${COLOR.panel}" stroke-width="${Math.max(2, Math.round(capSize / 4))}" paint-order="stroke">${esc(caption)}</text>`,
     )
   }
   for (const l of labels) {
@@ -159,10 +152,9 @@ export function renderSvg(
     const y = top(l)
     const color = TONE_COLOR[l.tone]
     const border = TONE_BORDER[l.tone]
-    const fill = TONE_FILL[l.tone]
     const base = y + boxH / 2 + size * 0.35
     parts.push(
-      `<rect x="${x}" y="${y}" width="${w}" height="${boxH}" rx="${radius}" fill="${fill}" stroke="${border}" stroke-width="${Math.max(1, Math.round(size / 9))}"/>`,
+      `<rect x="${x}" y="${y}" width="${w}" height="${boxH}" rx="${radius}" fill="${COLOR.panel}" stroke="${border}" stroke-width="${Math.max(1, Math.round(size / 9))}"/>`,
       `<text x="${x + padX}" y="${base}" font-family="${FONT}" font-size="${size}" font-weight="700" fill="${color}">${esc(mainText)}</text>`,
     )
     if (icon) {
@@ -175,8 +167,8 @@ export function renderSvg(
     if (l.sub) {
       const divX = Math.round(x + padX + mainW + subGap * 0.5)
       parts.push(
-        `<line x1="${divX}" y1="${Math.round(y + boxH * 0.24)}" x2="${divX}" y2="${Math.round(y + boxH * 0.76)}" stroke="rgba(56,56,77,0.85)" stroke-width="1"/>`,
-        `<text x="${x + padX + mainW + subGap}" y="${base}" font-family="${FONT}" font-size="${subSize}" fill="#9e9480">${esc(l.sub)}</text>`,
+        `<line x1="${divX}" y1="${Math.round(y + boxH * 0.24)}" x2="${divX}" y2="${Math.round(y + boxH * 0.76)}" stroke="${COLOR.border}" stroke-width="1"/>`,
+        `<text x="${x + padX + mainW + subGap}" y="${base}" font-family="${FONT}" font-size="${subSize}" fill="${COLOR.dim}">${esc(l.sub)}</text>`,
       )
     }
   }
