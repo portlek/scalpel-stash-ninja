@@ -1,0 +1,1109 @@
+{
+"note": "poe.ninja PoE2 snapshot, Runes of Aldur, 2026-12-07, in Scalpel PriceEntry shape (chaosValue = exalted)",
+"entries": [
+{
+"name": "Divine Orb",
+"category": "currency",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Exalted Orb",
+"category": "currency",
+"chaosValue": 1.0,
+"divineValue": 0.001951
+},
+{
+"name": "Chaos Orb",
+"category": "currency",
+"chaosValue": 92.028725,
+"divineValue": 0.179533
+},
+{
+"name": "Orb of Alchemy",
+"category": "currency",
+"chaosValue": 2.543009,
+"divineValue": 0.004961
+},
+{
+"name": "Ancient Infuser",
+"category": "currency",
+"chaosValue": 336.36812,
+"divineValue": 0.6562
+},
+{
+"name": "Orb of Annulment",
+"category": "currency",
+"chaosValue": 216.5735,
+"divineValue": 0.4225
+},
+{
+"name": "Architect's Orb",
+"category": "currency",
+"chaosValue": 14168.264,
+"divineValue": 27.64
+},
+{
+"name": "Artificer's Orb",
+"category": "currency",
+"chaosValue": 1.902259,
+"divineValue": 0.003711
+},
+{
+"name": "Orb of Chance",
+"category": "currency",
+"chaosValue": 22.057178,
+"divineValue": 0.04303
+},
+{
+"name": "Arcanist's Etcher",
+"category": "currency",
+"chaosValue": 36.615018,
+"divineValue": 0.07143
+},
+{
+"name": "Fracturing Orb",
+"category": "currency",
+"chaosValue": 4346.848,
+"divineValue": 8.48
+},
+{
+"name": "Greater Regal Orb",
+"category": "currency",
+"chaosValue": 91.96044,
+"divineValue": 0.1794
+},
+{
+"name": "Perfect Chaos Orb",
+"category": "currency",
+"chaosValue": 2496.362,
+"divineValue": 4.87
+},
+{
+"name": "Perfect Exalted Orb",
+"category": "currency",
+"chaosValue": 1276.374,
+"divineValue": 2.49
+},
+{
+"name": "Perfect Jeweller's Orb",
+"category": "currency",
+"chaosValue": 412.1304,
+"divineValue": 0.804
+},
+{
+"name": "Perfect Regal Orb",
+"category": "currency",
+"chaosValue": 376.60722,
+"divineValue": 0.7347
+},
+{
+"name": "Armourer's Scrap",
+"category": "currency",
+"chaosValue": 0.935495,
+"divineValue": 0.001825
+},
+{
+"name": "Vaal Armourer's Infuser",
+"category": "currency",
+"chaosValue": 304.17684,
+"divineValue": 0.5934
+},
+{
+"name": "Vaal Blacksmith's Infuser",
+"category": "currency",
+"chaosValue": 333.54882,
+"divineValue": 0.6507
+},
+{
+"name": "Vaal Cultivation Orb",
+"category": "currency",
+"chaosValue": 999.57,
+"divineValue": 1.95
+},
+{
+"name": "Cryptic Key",
+"category": "currency",
+"chaosValue": 252.91684,
+"divineValue": 0.4934
+},
+{
+"name": "Orb of Augmentation",
+"category": "currency",
+"chaosValue": 4.835868,
+"divineValue": 0.009434
+},
+{
+"name": "Glassblower's Bauble",
+"category": "currency",
+"chaosValue": 2.745486,
+"divineValue": 0.005356
+},
+{
+"name": "Core Destabiliser",
+"category": "currency",
+"chaosValue": 170.84958,
+"divineValue": 0.3333
+},
+{
+"name": "Crystallised Corruption",
+"category": "currency",
+"chaosValue": 2414.346,
+"divineValue": 4.71
+},
+{
+"name": "Hinekora's Lock",
+"category": "currency",
+"chaosValue": 1259458.2,
+"divineValue": 2457
+},
+{
+"name": "Kopec's Orb of Sacrifice",
+"category": "currency",
+"chaosValue": 897.05,
+"divineValue": 1.75
+},
+{
+"name": "Regal Orb",
+"category": "currency",
+"chaosValue": 0.19448,
+"divineValue": 0.0003794
+},
+{
+"name": "Vaal Arcanist's Infuser",
+"category": "currency",
+"chaosValue": 64.075,
+"divineValue": 0.125
+},
+{
+"name": "Chance Shard",
+"category": "currency",
+"chaosValue": 1.000083,
+"divineValue": 0.001951
+},
+{
+"name": "Lesser Jeweller's Orb",
+"category": "currency",
+"chaosValue": 0.042377,
+"divineValue": 8.267e-05
+},
+{
+"name": "Gemcutter's Prism",
+"category": "currency",
+"chaosValue": 40.075068,
+"divineValue": 0.07818
+},
+{
+"name": "Greater Chaos Orb",
+"category": "currency",
+"chaosValue": 449.34516,
+"divineValue": 0.8766
+},
+{
+"name": "Greater Exalted Orb",
+"category": "currency",
+"chaosValue": 57.97506,
+"divineValue": 0.1131
+},
+{
+"name": "Greater Jeweller's Orb",
+"category": "currency",
+"chaosValue": 85.45042,
+"divineValue": 0.1667
+},
+{
+"name": "Orb of Extraction",
+"category": "currency",
+"chaosValue": 1368.642,
+"divineValue": 2.67
+},
+{
+"name": "Perfect Orb of Augmentation",
+"category": "currency",
+"chaosValue": 62.84476,
+"divineValue": 0.1226
+},
+{
+"name": "Perfect Orb of Transmutation",
+"category": "currency",
+"chaosValue": 1.000083,
+"divineValue": 0.001951
+},
+{
+"name": "Orb of Transmutation",
+"category": "currency",
+"chaosValue": 2.49995,
+"divineValue": 0.004877
+},
+{
+"name": "Vaal Catalysing Infuser",
+"category": "currency",
+"chaosValue": 4541.636,
+"divineValue": 8.86
+},
+{
+"name": "Vaal Orb",
+"category": "currency",
+"chaosValue": 14.819266,
+"divineValue": 0.02891
+},
+{
+"name": "Blacksmith's Whetstone",
+"category": "currency",
+"chaosValue": 5.823136,
+"divineValue": 0.01136
+},
+{
+"name": "Scroll of Wisdom",
+"category": "currency",
+"chaosValue": 0.113387,
+"divineValue": 0.0002212
+},
+{
+"name": "Yugul's Orb of Sacrifice",
+"category": "currency",
+"chaosValue": 91.96044,
+"divineValue": 0.1794
+},
+{
+"name": "Aldur's Legacy",
+"category": "runes",
+"chaosValue": 310123.0,
+"divineValue": 605
+},
+{
+"name": "Ancient Rune of Splinters",
+"category": "runes",
+"chaosValue": 15.998246,
+"divineValue": 0.03121
+},
+{
+"name": "Ancient Rune of the Titan",
+"category": "runes",
+"chaosValue": 30.002478,
+"divineValue": 0.05853
+},
+{
+"name": "Astrid's Creativity",
+"category": "runes",
+"chaosValue": 2834.678,
+"divineValue": 5.53
+},
+{
+"name": "Betrayal of Aldur",
+"category": "runes",
+"chaosValue": 68.99596,
+"divineValue": 0.1346
+},
+{
+"name": "Breath of Aldur",
+"category": "runes",
+"chaosValue": 91.96044,
+"divineValue": 0.1794
+},
+{
+"name": "Cadigan's Epiphany",
+"category": "runes",
+"chaosValue": 2306.7,
+"divineValue": 4.5
+},
+{
+"name": "Countess Seske's Rune of Archery",
+"category": "runes",
+"chaosValue": 1025.2,
+"divineValue": 2
+},
+{
+"name": "Craiceann's Rune of Recovery",
+"category": "runes",
+"chaosValue": 37.999038,
+"divineValue": 0.07413
+},
+{
+"name": "Farrul's Rune of the Chase",
+"category": "runes",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Greater Rune of Leadership",
+"category": "runes",
+"chaosValue": 3501.058,
+"divineValue": 6.83
+},
+{
+"name": "Greater Stone Rune",
+"category": "runes",
+"chaosValue": 45.985346,
+"divineValue": 0.08971
+},
+{
+"name": "Greater Vision Rune",
+"category": "runes",
+"chaosValue": 264.91168,
+"divineValue": 0.5168
+},
+{
+"name": "Masterwork Rune",
+"category": "runes",
+"chaosValue": 1086.712,
+"divineValue": 2.12
+},
+{
+"name": "Medved's Tending",
+"category": "runes",
+"chaosValue": 10.000826,
+"divineValue": 0.01951
+},
+{
+"name": "Rune of Foundations",
+"category": "runes",
+"chaosValue": 1537.8,
+"divineValue": 3
+},
+{
+"name": "Rune of the Blossom",
+"category": "runes",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Thane Girt's Rune of Wildness",
+"category": "runes",
+"chaosValue": 91.96044,
+"divineValue": 0.1794
+},
+{
+"name": "Thane Leld's Rune of Spring",
+"category": "runes",
+"chaosValue": 367.89302,
+"divineValue": 0.7177
+},
+{
+"name": "Courtesan Mannan's Rune of Cruelty",
+"category": "runes",
+"chaosValue": 245.0228,
+"divineValue": 0.478
+},
+{
+"name": "Craiceann's Rune of Warding",
+"category": "runes",
+"chaosValue": 768.9,
+"divineValue": 1.5
+},
+{
+"name": "Fenumus' Rune of Agony",
+"category": "runes",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Fenumus' Rune of Spinning",
+"category": "runes",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Greater Resolve Rune",
+"category": "runes",
+"chaosValue": 8.001686,
+"divineValue": 0.01561
+},
+{
+"name": "Iron Rune",
+"category": "runes",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Perfect Body Rune",
+"category": "runes",
+"chaosValue": 10252.0,
+"divineValue": 20
+},
+{
+"name": "Perfect Inspiration Rune",
+"category": "runes",
+"chaosValue": 5126.0,
+"divineValue": 10
+},
+{
+"name": "Perfect Mind Rune",
+"category": "runes",
+"chaosValue": 5331.04,
+"divineValue": 10.4
+},
+{
+"name": "Perfect Vision Rune",
+"category": "runes",
+"chaosValue": 4100.8,
+"divineValue": 8
+},
+{
+"name": "Rune of Acrobatics",
+"category": "runes",
+"chaosValue": 1025.2,
+"divineValue": 2
+},
+{
+"name": "Saqawal's Rune of Erosion",
+"category": "runes",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Saqawal's Rune of the Sky",
+"category": "runes",
+"chaosValue": 1481.414,
+"divineValue": 2.89
+},
+{
+"name": "Serle's Triumph",
+"category": "runes",
+"chaosValue": 6920.1,
+"divineValue": 13.5
+},
+{
+"name": "Thane Grannell's Rune of Mastery",
+"category": "runes",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Thrud's Might",
+"category": "runes",
+"chaosValue": 128.15,
+"divineValue": 0.25
+},
+{
+"name": "Vorana's Carnage",
+"category": "runes",
+"chaosValue": 1025.2,
+"divineValue": 2
+},
+{
+"name": "Warding Rune of Equinox",
+"category": "runes",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Warding Rune of Heart",
+"category": "runes",
+"chaosValue": 953.436,
+"divineValue": 1.86
+},
+{
+"name": "Warding Rune of Reinforcement",
+"category": "runes",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Emergent Protection",
+"category": "runes",
+"chaosValue": 2563.0,
+"divineValue": 5
+},
+{
+"name": "Ancient Rune of Witchcraft",
+"category": "runes",
+"chaosValue": 18.002512,
+"divineValue": 0.03512
+},
+{
+"name": "Greater Adept Rune",
+"category": "runes",
+"chaosValue": 10.000826,
+"divineValue": 0.01951
+},
+{
+"name": "Greater Desert Rune",
+"category": "runes",
+"chaosValue": 15.998246,
+"divineValue": 0.03121
+},
+{
+"name": "Lesser Desert Rune",
+"category": "runes",
+"chaosValue": 10.000826,
+"divineValue": 0.01951
+},
+{
+"name": "Warding Rune of Hollowing",
+"category": "runes",
+"chaosValue": 149.98676,
+"divineValue": 0.2926
+},
+{
+"name": "Farrul's Rune of Grace",
+"category": "runes",
+"chaosValue": 84.98908,
+"divineValue": 0.1658
+},
+{
+"name": "Farrul's Rune of the Hunt",
+"category": "runes",
+"chaosValue": 30.002478,
+"divineValue": 0.05853
+},
+{
+"name": "Greater Charging Rune",
+"category": "runes",
+"chaosValue": 768.9,
+"divineValue": 1.5
+},
+{
+"name": "Greater Glacial Rune",
+"category": "runes",
+"chaosValue": 6.130696,
+"divineValue": 0.01196
+},
+{
+"name": "Greater Inspiration Rune",
+"category": "runes",
+"chaosValue": 2.000165,
+"divineValue": 0.003902
+},
+{
+"name": "Greater Iron Rune",
+"category": "runes",
+"chaosValue": 183.97214,
+"divineValue": 0.3589
+},
+{
+"name": "Greater Mind Rune",
+"category": "runes",
+"chaosValue": 39.916162,
+"divineValue": 0.07787
+},
+{
+"name": "Greater Rune of Alacrity",
+"category": "runes",
+"chaosValue": 30.002478,
+"divineValue": 0.05853
+},
+{
+"name": "Greater Storm Rune",
+"category": "runes",
+"chaosValue": 6.130696,
+"divineValue": 0.01196
+},
+{
+"name": "Greater Ward Rune",
+"category": "runes",
+"chaosValue": 1025.2,
+"divineValue": 2
+},
+{
+"name": "Hedgewitch Assandra's Rune of Wisdom",
+"category": "runes",
+"chaosValue": 1025.2,
+"divineValue": 2
+},
+{
+"name": "Lady Hestra's Rune of Winter",
+"category": "runes",
+"chaosValue": 91.96044,
+"divineValue": 0.1794
+},
+{
+"name": "Lesser Iron Rune",
+"category": "runes",
+"chaosValue": 125.02314,
+"divineValue": 0.2439
+},
+{
+"name": "Perfect Desert Rune",
+"category": "runes",
+"chaosValue": 2563.0,
+"divineValue": 5
+},
+{
+"name": "Perfect Iron Rune",
+"category": "runes",
+"chaosValue": 2357.96,
+"divineValue": 4.6
+},
+{
+"name": "Perfect Storm Rune",
+"category": "runes",
+"chaosValue": 2563.0,
+"divineValue": 5
+},
+{
+"name": "Rune of Accumulation",
+"category": "runes",
+"chaosValue": 681.758,
+"divineValue": 1.33
+},
+{
+"name": "Rune of Reach",
+"category": "runes",
+"chaosValue": 256.3,
+"divineValue": 0.5
+},
+{
+"name": "Rune of Renown",
+"category": "runes",
+"chaosValue": 275.0099,
+"divineValue": 0.5365
+},
+{
+"name": "Rune of the Hunt",
+"category": "runes",
+"chaosValue": 1471.162,
+"divineValue": 2.87
+},
+{
+"name": "Rune of the Prism",
+"category": "runes",
+"chaosValue": 239.99932,
+"divineValue": 0.4682
+},
+{
+"name": "Saqawal's Rune of Memory",
+"category": "runes",
+"chaosValue": 24.999502,
+"divineValue": 0.04877
+},
+{
+"name": "Thane Myrk's Rune of Summer",
+"category": "runes",
+"chaosValue": 14.998676,
+"divineValue": 0.02926
+},
+{
+"name": "The Greatwolf's Rune of Claws",
+"category": "runes",
+"chaosValue": 13.168694,
+"divineValue": 0.02569
+},
+{
+"name": "The Greatwolf's Rune of Willpower",
+"category": "runes",
+"chaosValue": 59.00026,
+"divineValue": 0.1151
+},
+{
+"name": "Warding Rune of Desperation",
+"category": "runes",
+"chaosValue": 1.000083,
+"divineValue": 0.001951
+},
+{
+"name": "Warding Rune of Glancing",
+"category": "runes",
+"chaosValue": 102.98134,
+"divineValue": 0.2009
+},
+{
+"name": "Aldur's Saga",
+"category": "expedition",
+"chaosValue": 46574.246,
+"divineValue": 91.79
+},
+{
+"name": "Blazing Flux",
+"category": "expedition",
+"chaosValue": 31.00214,
+"divineValue": 0.0611
+},
+{
+"name": "Crackling Flux",
+"category": "expedition",
+"chaosValue": 140.34684,
+"divineValue": 0.2766
+},
+{
+"name": "Thaumaturgic Flux (Level 19)",
+"category": "expedition",
+"chaosValue": 16.500648,
+"divineValue": 0.03252
+},
+{
+"name": "Chilling Flux",
+"category": "expedition",
+"chaosValue": 21.001286,
+"divineValue": 0.04139
+},
+{
+"name": "Perfect Flux",
+"category": "expedition",
+"chaosValue": 61902.8,
+"divineValue": 122
+},
+{
+"name": "Thaumaturgic Flux (Level 15)",
+"category": "expedition",
+"chaosValue": 507.4,
+"divineValue": 1
+},
+{
+"name": "Thaumaturgic Flux (Level 18)",
+"category": "expedition",
+"chaosValue": 40.003416,
+"divineValue": 0.07884
+},
+{
+"name": "Thaumaturgic Flux (Level 20)",
+"category": "expedition",
+"chaosValue": 7611.0,
+"divineValue": 15
+},
+{
+"name": "Void Flux",
+"category": "expedition",
+"chaosValue": 422.81642,
+"divineValue": 0.8333
+},
+{
+"name": "Thaumaturgic Flux (Level 16)",
+"category": "expedition",
+"chaosValue": 100.00854,
+"divineValue": 0.1971
+},
+{
+"name": "Expedition Logbook",
+"category": "expedition",
+"chaosValue": 750.952,
+"divineValue": 1.48
+},
+{
+"name": "Olroth's Saga",
+"category": "expedition",
+"chaosValue": 338.28358,
+"divineValue": 0.6667
+},
+{
+"name": "Thaumaturgic Flux (Level 17)",
+"category": "expedition",
+"chaosValue": 74.99372,
+"divineValue": 0.1478
+},
+{
+"name": "Thaumaturgic Flux (Level 9)",
+"category": "expedition",
+"chaosValue": 1.000085,
+"divineValue": 0.001971
+},
+{
+"name": "Uhtred's Saga",
+"category": "expedition",
+"chaosValue": 380.55,
+"divineValue": 0.75
+},
+{
+"name": "Vorana's Saga",
+"category": "expedition",
+"chaosValue": 1.000085,
+"divineValue": 0.001971
+},
+{
+"name": "Uncut Skill Gem (Level 17)",
+"category": "uncut-gems",
+"chaosValue": 0.6428,
+"divineValue": 0.001254
+},
+{
+"name": "Uncut Skill Gem (Level 19)",
+"category": "uncut-gems",
+"chaosValue": 151.88338,
+"divineValue": 0.2963
+},
+{
+"name": "Uncut Skill Gem (Level 5)",
+"category": "uncut-gems",
+"chaosValue": 367.89302,
+"divineValue": 0.7177
+},
+{
+"name": "Uncut Skill Gem (Level 6)",
+"category": "uncut-gems",
+"chaosValue": 427.14958,
+"divineValue": 0.8333
+},
+{
+"name": "Uncut Skill Gem (Level 9)",
+"category": "uncut-gems",
+"chaosValue": 2.000165,
+"divineValue": 0.003902
+},
+{
+"name": "Uncut Spirit Gem (Level 19)",
+"category": "uncut-gems",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Uncut Spirit Gem (Level 15)",
+"category": "uncut-gems",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Uncut Spirit Gem (Level 18)",
+"category": "uncut-gems",
+"chaosValue": 85.45042,
+"divineValue": 0.1667
+},
+{
+"name": "Uncut Spirit Gem (Level 4)",
+"category": "uncut-gems",
+"chaosValue": 7689.0,
+"divineValue": 15
+},
+{
+"name": "Uncut Skill Gem (Level 14)",
+"category": "uncut-gems",
+"chaosValue": 1.000083,
+"divineValue": 0.001951
+},
+{
+"name": "Uncut Skill Gem (Level 8)",
+"category": "uncut-gems",
+"chaosValue": 1.000083,
+"divineValue": 0.001951
+},
+{
+"name": "Uncut Skill Gem (Level 10)",
+"category": "uncut-gems",
+"chaosValue": 917.554,
+"divineValue": 1.79
+},
+{
+"name": "Uncut Skill Gem (Level 11)",
+"category": "uncut-gems",
+"chaosValue": 239.1279,
+"divineValue": 0.4665
+},
+{
+"name": "Uncut Skill Gem (Level 13)",
+"category": "uncut-gems",
+"chaosValue": 26.665452,
+"divineValue": 0.05202
+},
+{
+"name": "Uncut Skill Gem (Level 15)",
+"category": "uncut-gems",
+"chaosValue": 20.001652,
+"divineValue": 0.03902
+},
+{
+"name": "Uncut Skill Gem (Level 16)",
+"category": "uncut-gems",
+"chaosValue": 6.002546,
+"divineValue": 0.01171
+},
+{
+"name": "Uncut Skill Gem (Level 18)",
+"category": "uncut-gems",
+"chaosValue": 0.527978,
+"divineValue": 0.00103
+},
+{
+"name": "Uncut Skill Gem (Level 1)",
+"category": "uncut-gems",
+"chaosValue": 1363.516,
+"divineValue": 2.66
+},
+{
+"name": "Uncut Skill Gem (Level 20)",
+"category": "uncut-gems",
+"chaosValue": 4741.55,
+"divineValue": 9.25
+},
+{
+"name": "Uncut Skill Gem (Level 2)",
+"category": "uncut-gems",
+"chaosValue": 200.01652,
+"divineValue": 0.3902
+},
+{
+"name": "Uncut Skill Gem (Level 3)",
+"category": "uncut-gems",
+"chaosValue": 200.01652,
+"divineValue": 0.3902
+},
+{
+"name": "Uncut Spirit Gem (Level 14)",
+"category": "uncut-gems",
+"chaosValue": 1025.2,
+"divineValue": 2
+},
+{
+"name": "Uncut Spirit Gem (Level 16)",
+"category": "uncut-gems",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Uncut Spirit Gem (Level 17)",
+"category": "uncut-gems",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Uncut Spirit Gem (Level 20)",
+"category": "uncut-gems",
+"chaosValue": 4490.376,
+"divineValue": 8.76
+},
+{
+"name": "Uncut Spirit Gem (Level 7)",
+"category": "uncut-gems",
+"chaosValue": 220.00792,
+"divineValue": 0.4292
+},
+{
+"name": "Uncut Spirit Gem (Level 8)",
+"category": "uncut-gems",
+"chaosValue": 917.554,
+"divineValue": 1.79
+},
+{
+"name": "Uncut Support Gem (Level 1)",
+"category": "uncut-gems",
+"chaosValue": 512.6,
+"divineValue": 1
+},
+{
+"name": "Uncut Support Gem (Level 2)",
+"category": "uncut-gems",
+"chaosValue": 553.608,
+"divineValue": 1.08
+},
+{
+"name": "Uncut Support Gem (Level 5)",
+"category": "uncut-gems",
+"chaosValue": 248.3547,
+"divineValue": 0.4845
+},
+{
+"name": "Breachlord Sac",
+"category": "fragments",
+"chaosValue": 19352.236,
+"divineValue": 38.14
+},
+{
+"name": "Call of the Shadows",
+"category": "fragments",
+"chaosValue": 146.02972,
+"divineValue": 0.2878
+},
+{
+"name": "Deadly Fate",
+"category": "fragments",
+"chaosValue": 1882.454,
+"divineValue": 3.71
+},
+{
+"name": "Kulemak's Invitation",
+"category": "fragments",
+"chaosValue": 908.246,
+"divineValue": 1.79
+},
+{
+"name": "Origin Cradle",
+"category": "fragments",
+"chaosValue": 5926.432,
+"divineValue": 11.68
+},
+{
+"name": "Raven's Reflection",
+"category": "fragments",
+"chaosValue": 163.07836,
+"divineValue": 0.3214
+},
+{
+"name": "Simulacrum",
+"category": "fragments",
+"chaosValue": 1755.604,
+"divineValue": 3.46
+},
+{
+"name": "Twilight Reliquary Key",
+"category": "fragments",
+"chaosValue": 4.99992,
+"divineValue": 0.009854
+},
+{
+"name": "Ancient Crisis Fragment",
+"category": "fragments",
+"chaosValue": 1862.158,
+"divineValue": 3.67
+},
+{
+"name": "Cowardly Fate",
+"category": "fragments",
+"chaosValue": 2384.78,
+"divineValue": 4.7
+},
+{
+"name": "Faded Crisis Fragment",
+"category": "fragments",
+"chaosValue": 2384.78,
+"divineValue": 4.7
+},
+{
+"name": "The Triskelion Reforged",
+"category": "fragments",
+"chaosValue": 90.01276,
+"divineValue": 0.1774
+},
+{
+"name": "Origin Core",
+"category": "fragments",
+"chaosValue": 21995.79,
+"divineValue": 43.35
+},
+{
+"name": "Origin Spark",
+"category": "fragments",
+"chaosValue": 5885.84,
+"divineValue": 11.6
+},
+{
+"name": "Shattered Triskelion",
+"category": "fragments",
+"chaosValue": 507.4,
+"divineValue": 1
+},
+{
+"name": "Simulacrum Splinter",
+"category": "fragments",
+"chaosValue": 6.591126,
+"divineValue": 0.01299
+},
+{
+"name": "The Arbiter's Reliquary Key",
+"category": "fragments",
+"chaosValue": 83213.6,
+"divineValue": 164
+},
+{
+"name": "The Trialmaster's Reliquary Key",
+"category": "fragments",
+"chaosValue": 200423.0,
+"divineValue": 395
+},
+{
+"name": "Victorious Fate",
+"category": "fragments",
+"chaosValue": 1760.678,
+"divineValue": 3.47
+},
+{
+"name": "Weathered Crisis Fragment",
+"category": "fragments",
+"chaosValue": 583.51,
+"divineValue": 1.15
+},
+{
+"name": "Xesht's Reliquary Key",
+"category": "fragments",
+"chaosValue": 40592.0,
+"divineValue": 80
+}
+]
+}

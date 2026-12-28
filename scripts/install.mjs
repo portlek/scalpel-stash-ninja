@@ -57,4 +57,4 @@ addId(join(pluginsRoot, 'installed.json'), PLUGIN_ID)
 addUnpacked(join(pluginsRoot, 'unpacked.json'), PLUGIN_ID, distDir)
 
 console.log(`Installed ${PLUGIN_ID} → ${destDir}`)
-console.log('Restart Scalpel, then set a hotkey in the Stash Ninja tab.')
+console.log('Restart Scalpel. The hotkey is Ctrl+R unless that is taken: see the Stash Ninja tab.')
