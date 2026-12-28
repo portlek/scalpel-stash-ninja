@@ -4,7 +4,7 @@
 import { type IconFile, isUnique } from '../core/icons'
 import type { Box, Rgba } from '../core/image'
 import { between, coarse, differences, distance, fromBase64, signature } from '../core/signature'
-import { slotTint, tinted } from './hdr'
+import { slotTint, tinter } from './hdr'
 
 export interface IconGroup {
   /** Every item drawn with this icon (usually one; Greater and Perfect
@@ -147,9 +147,9 @@ function match(img: Rgba, box: Box, cell: number, icons: IconGroup[]): Identifie
       .slice(0, n)
   let shortlist = nearest(candidates, gain ? PRESELECT_HDR : SHORTLIST)
   if (gain) {
-    const tint = slotTint(img, box, gain)
+    const tinted = tinter(slotTint(img, box, gain))
     shortlist = nearest(
-      shortlist.map(({ g }) => ({ ...g, sig: tinted(g.sig, tint) })),
+      shortlist.map(({ g }) => ({ ...g, sig: tinted(g.sig) })),
       SHORTLIST_HDR,
     )
   }

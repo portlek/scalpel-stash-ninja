@@ -3,6 +3,7 @@
 import type { Capture, Frame } from './core/capture'
 import type { Box, Rgba } from './core/image'
 import { findTiles } from './exchange/tiles'
+import type { Shift } from './core/shift'
 import { findGrid, type Grid } from './ritual/grid'
 import { findList, type List, listPart } from './runes/rows'
 import { recognised } from './stash/calibrate'
@@ -23,8 +24,9 @@ export type Found =
  *  and the odd stash tab, can have a patch or two that look like one. */
 const SURE_ROWS = 3
 
-/** What `frame` shows, and whether that is beyond doubt. */
-export function look(frame: Frame, icons: IconGroup[], withInventory: boolean): { found: Found; sure: boolean } {
+/** What `frame` shows, and whether that is beyond doubt. `shift`: what the
+ *  display does to the colours, as found before. */
+export function look(frame: Frame, icons: IconGroup[], withInventory: boolean, shift: Shift | null = null): { found: Found; sure: boolean } {
   // Quick, and first: the panels' reader takes the Ritual window's rewards for
   // items in the stash.
   const grid = findGrid(frame.img)
@@ -33,7 +35,7 @@ export function look(frame: Frame, icons: IconGroup[], withInventory: boolean): 
   const tiles = findTiles(frame.img)
   if (tiles.length) return { found: { window: 'exchange', frame, tiles }, sure: true }
 
-  const panels = findPanels(frame.img, icons, withInventory)
+  const panels = findPanels(frame.img, icons, withInventory, shift)
   const items = panels.stash.items.length
   const known = items && recognised(panels.picture, panels.stash, panels.icons)
   const stash: Found = { window: 'stash', frame, panels }
@@ -62,6 +64,7 @@ export async function findWindow(
   capture: Pick<Capture, 'next'>,
   icons: IconGroup[],
   withInventory: boolean,
+  shift: Shift | null = null,
   wait: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)),
 ): Promise<Found | null> {
   let last: Found | null = null
@@ -69,7 +72,7 @@ export async function findWindow(
     if (tries > 1) await wait(WAIT_MS)
     const frame = await capture.next()
     if (!frame) break
-    const { found, sure } = look(frame, icons, withInventory)
+    const { found, sure } = look(frame, icons, withInventory, shift)
     last = found
     if (sure) break
     if (!found.window) continue

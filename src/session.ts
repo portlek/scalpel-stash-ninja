@@ -5,12 +5,15 @@ import type { ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import type { Capture, Frame } from './core/capture'
 import type { Box } from './core/image'
 import type { PriceBook } from './core/prices'
+import type { ShiftMemory } from './core/shift'
 import type { Config } from './settings'
 
 export interface Session {
   ctx: ScalpelPluginContext
   cfg: Config
   capture: Capture
+  /** What the display does to the colours, as found before. */
+  shift: ShiftMemory
   /** What the prices are drawn on: the game window in CSS px. */
   layer: HTMLElement
   /** The prices, and a line about them for the log. */

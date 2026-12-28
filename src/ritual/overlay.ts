@@ -31,7 +31,8 @@ export async function priceRitual(s: Session, first: Frame, grid: Grid): Promise
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
   const filter = readRitualFilter(s.ctx)
   reader ??= new RitualReader(ritualIcons())
-  reader.start()
+  const known = await s.shift.get()
+  reader.start(known && 'gain' in known ? known.gain : undefined)
   const by = reader
   let reading = 0
   let unread: Frame | null = first
@@ -61,6 +62,7 @@ export async function priceRitual(s: Session, first: Frame, grid: Grid): Promise
   // The overlay leaves the mouse to the game everywhere but over the list.
   if (box) s.ctx.setInteractiveRegion({ x: box.x, y: box.y, width: box.w, height: box.h })
   if (state === 'on') s.warn(FILTER_WARNING)
+  if (by.gain) void s.shift.set(by.gain === 1 ? null : { gain: by.gain }).catch(() => undefined)
   const log = [
     about,
     `${read.rewards.length} rewards, ${tries} captures; ${ms(performance.now() - start)}, of them reading ${ms(reading)}`,

@@ -55,7 +55,7 @@ describe('findWindow', () => {
   const find = (frames: Rgba[]) => {
     const left = [...frames]
     const next = async () => (left.length ? { img: left.shift()!, scale: 1 } : null)
-    return findWindow({ next }, icons, true, () => Promise.resolve()).then((found) => ({ window: found?.window, left: left.length }))
+    return findWindow({ next }, icons, true, null, () => Promise.resolve()).then((found) => ({ window: found?.window, left: left.length }))
   }
 
   it('waits for a window that is still opening', async () => {

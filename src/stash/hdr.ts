@@ -17,10 +17,16 @@ import { coarse, ITEM_BG } from '../core/signature'
 import { linear, srgb, throughGain } from '../core/tone'
 import type { IconGroup } from './identify'
 
-/** The icons as a frame with `gain` shows them. */
+let made: { from: IconGroup[]; gain: number; icons: IconGroup[] } | null = null
+
+/** The icons as a frame with `gain` shows them; the last ones are kept, for a
+ *  display has one gain. */
 export function iconsThroughGain(icons: IconGroup[], gain: number): IconGroup[] {
-  const lut = throughGain(gain)
-  return icons.map((g) => ({ ...g, sig: coarse(g.fine, lut), gain }))
+  if (made?.from !== icons || made.gain !== gain) {
+    const lut = throughGain(gain)
+    made = { from: icons, gain, icons: icons.map((g) => ({ ...g, sig: coarse(g.fine, lut), gain })) }
+  }
+  return made.icons
 }
 
 /**
@@ -48,8 +54,8 @@ export function slotTint(img: Rgba, box: Box, gain: number): [number, number, nu
   return [0, 1, 2].map((ch) => sum[ch] / n - gain * linear(ITEM_BG[ch])) as [number, number, number]
 }
 
-/** A signature (in frame values) with `tint` added. */
-export function tinted(sig: Uint8Array, tint: [number, number, number]): Uint8Array {
+/** Adds `tint` to signatures (in frame values). */
+export function tinter(tint: [number, number, number]): (sig: Uint8Array) => Uint8Array {
   const luts = tint.map((t) => Uint8Array.from({ length: 256 }, (_, v) => Math.round(srgb(Math.max(0, linear(v) + t)))))
-  return sig.map((v, o) => luts[o % 3][v])
+  return (sig) => sig.map((v, o) => luts[o % 3][v])
 }

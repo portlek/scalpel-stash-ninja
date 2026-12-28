@@ -4,10 +4,12 @@ import type { ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import { openCapture } from './core/capture'
 import { COLOR, el, FONT } from './core/draw'
 import { getSnapshot, priceBook } from './core/prices'
+import { ShiftMemory } from './core/shift'
 import { stashIcons } from './data'
 import { saveReading } from './diagnostics'
 import { priceExchange } from './exchange/overlay'
 import { type Found, findWindow, wholeFrame } from './find-window'
+import { gameSettingsLine } from './game-settings'
 import { priceRitual } from './ritual/overlay'
 import { priceRunes } from './runes/overlay'
 import { ms, type Report, type Session } from './session'
@@ -46,6 +48,7 @@ async function price(s: Session, found: Found): Promise<Report | null> {
 export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement): () => void {
   const layer = el('position:absolute;inset:0;pointer-events:none')
   container.appendChild(layer)
+  const shift = new ShiftMemory(ctx.storage)
   let run = 0
 
   const clear = () => {
@@ -88,16 +91,16 @@ export function mountOverlay(ctx: ScalpelPluginContext, container: HTMLElement):
     const start = performance.now()
     const capture = openCapture(ctx, current)
     try {
-      const found = await findWindow(capture, stashIcons(), cfg.inventory)
+      const found = await findWindow(capture, stashIcons(), cfg.inventory, await shift.get())
       if (!found || !current()) return // PoE is not focused, or the overlay was closed
       const looking = performance.now() - start
-      const report = await price({ ctx, cfg, capture, layer, prices, current, clear, showSvg, warn }, found)
+      const report = await price({ ctx, cfg, capture, shift, layer, prices, current, clear, showSvg, warn }, found)
       if (!report) {
         if (current()) clear()
         return
       }
       const { width, height } = report.frame.img
-      const log = [`${found.window ?? 'nothing'} in ${width}x${height}, found in ${ms(looking)}, shown after ${ms(performance.now() - start)}`, ...report.log]
+      const log = [`${found.window ?? 'nothing'} in ${width}x${height}, found in ${ms(looking)}, shown after ${ms(performance.now() - start)}`, await gameSettingsLine(ctx), ...report.log]
       ctx.log(`stash ninja: ${log.join('\n')}`)
       await saveReading(ctx, log, report.frame.img, report.areas).catch((e) => ctx.log('stash ninja: reading not saved', e))
     } finally {

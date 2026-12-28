@@ -63,7 +63,7 @@ const WHETSTONE_PAIRS: Pair[] = [
 describe('auto currency by volume', () => {
   const book = priceBook(entries, 2)
   const row = { x0: 0, y0: 0, x1: 10, y1: 10, textX0: 0, textY0: 2, textY1: 8 }
-  const reading = (text: string, stack: number, name: string): Reading => ({ row, text, reward: { stack, name } })
+  const reading = (text: string, stack: number, name: string): Reading => ({ row, text, reward: { stack, name, clear: true } })
   const readings = [reading('6x Whetstone', 6, "Blacksmith's Whetstone"), reading('4x Etcher', 4, "Arcanist's Etcher")]
 
   it('picks the pair with the highest volume', () => {

@@ -45,6 +45,7 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
     sections.push({ panel, items: a.items, summary: summarize(a.items), cell })
     log.push(`${panel}: ${a.log[0]}`, ...a.log.slice(1))
   }
+  if (panels.shift) void s.shift.set(panels.shift).catch(() => undefined)
   if (!s.current()) return null
   const svg = s.showSvg(
     renderPrices(sections, width, height, canvasMeasure(), {

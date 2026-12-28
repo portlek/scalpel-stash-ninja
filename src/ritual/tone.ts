@@ -16,6 +16,7 @@ interface Shift {
   /** What undoes it; null for the frame as it is. */
   curve: Uint8Array | null
   icons: IconGroup[]
+  gain: number
   /** For the log. */
   note: string
 }
@@ -46,6 +47,7 @@ function undone(icons: IconGroup[], gain: number): Shift {
   const seen = throughGain(gain).map((v) => back[v])
   return {
     curve: back,
+    gain,
     icons: icons.map((g) => ({ ...g, sig: coarse(g.fine, seen) })),
     note: `${gain.toFixed(2)} times as bright`,
   }
@@ -55,14 +57,23 @@ export class RitualReader {
   /** What worked last: a display's shift stays the same. */
   private last: Shift
   private searches = 0
+  private found = false
 
   constructor(private readonly icons: IconGroup[]) {
-    this.last = { curve: null, icons, note: '' }
+    this.last = { curve: null, gain: 1, icons, note: '' }
   }
 
-  /** To be called for each press of the hotkey. */
-  start(): void {
+  /** To be called for each press of the hotkey. `gain`: the one found before,
+   *  in any window. */
+  start(gain?: number): void {
     this.searches = 0
+    if (gain && gain !== this.last.gain) this.last = undone(this.icons, gain)
+  }
+
+  /** The gain of the last reading, 1 for the game's own colours; undefined when
+   *  too little was recognised to be sure. */
+  get gain(): number | undefined {
+    return this.found ? this.last.gain : undefined
   }
 
   /** What was undone in the last reading, for the log. */
@@ -75,18 +86,20 @@ export class RitualReader {
     if (!grid) return null
     let best = { shift: this.last, read: this.readWith(img, this.last, digits) }
     const sure = () => trusted(best.read)
-    if (sure() || this.searches >= SEARCHES) return best.read
+    this.found = sure()
+    if (this.found || this.searches >= SEARCHES) return best.read
     this.searches++
     const attempt = (shift: Shift) => {
       const read = this.readWith(img, shift, digits)
       if (known(read) > known(best.read)) best = { shift, read }
     }
-    if (this.last.curve) attempt({ curve: null, icons: this.icons, note: '' })
+    if (this.last.curve) attempt({ curve: null, gain: 1, icons: this.icons, note: '' })
     for (const gain of gainCandidates(img, cellBox(grid, 0, 0, COLS, ROWS), false)) {
       if (sure()) break
       attempt(undone(this.icons, gain))
     }
     this.last = best.shift
+    this.found = sure()
     return best.read
   }
 

@@ -13,6 +13,7 @@
  */
 
 import type { Box, Rgba } from '../core/image'
+import { curveShift, type Shift } from '../core/shift'
 import { compared, SIG, signature } from '../core/signature'
 import { applyCurve, CLIPPED, type Curve, gainCandidates, isItemBg, NAVY, type Navy, undoGain } from '../core/tone'
 import { type Cells, findItems, NAVY_AT, navyCandidates, navyCentre, panelRect } from './detect'
@@ -337,8 +338,9 @@ function calibrateHdr(img: Rgba, icons: IconGroup[], gains: number[], find: Find
     const n = recognised(img, cells, seen)
     if (!n || (best && n <= best.n)) continue
     const note = `HDR, ${gain.toFixed(2)} times as bright: ${n}/${cells.items.length} recognised`
-    best = { img: mapped, picture: img, cells, curve: [back, back, back], icons: seen, note, white: back[255], n }
-    if (n >= TRUSTED * cells.items.length) break
+    const sure = n >= TRUSTED * cells.items.length
+    best = { img: mapped, picture: img, cells, curve: [back, back, back], icons: seen, note, white: back[255], n, ...(sure && { shift: { gain } }) }
+    if (sure) break
   }
   return best
 }
@@ -361,6 +363,8 @@ export interface Calibration {
    *  where `curve` maps a clipped frame's white (the stack sizes' white)
    *  to where the clipping starts. */
   white: number
+  /** The shift, where it is beyond doubt and can be tried on other frames. */
+  shift?: Shift
 }
 
 /**
@@ -395,7 +399,7 @@ export function calibrate(
   // the panel shows, most common first, then those of a dark frame. Each gives a curve when enough of its
   // cells hold icons; the mapped frame recognised best is kept, and one that
   // recognises most of its cells ends the search.
-  let best: { img: Rgba; cells: Cells; curve: Curve; icons: IconGroup[]; n: number; note: string } | null = null
+  let best: { img: Rgba; cells: Cells; curve: Curve; icons: IconGroup[]; n: number; note: string; shift?: Shift } | null = null
   // What each item background tried gave, for the log when nothing fits.
   const tried: string[] = []
   const places: { on: string; cells: () => Cells }[] = [
@@ -427,13 +431,15 @@ export function calibrate(
     const shown = [0, 32, 64, 128, 192, 255].map((v) => `${v}→${curve.map((c) => c[v]).join('/')}`).join(' ')
     const clip = fit.forward.some(Boolean) ? `, clipped from ${fit.forward.map((f, ch) => (f ? curve[ch][255] : '-')).join('/')}` : ''
     const note = `colour fit on ${matched} cells, item background ${place.on}: ${shown}${clip}; ${top.n}/${top.cells.items.length} recognised mapped (tried ${tried.join('; ')})`
-    best = { img: fixed, cells: top.cells, curve, icons: seen, n: top.n, note }
-    if (top.n >= TRUSTED * top.cells.items.length) break
+    const sure = top.n >= TRUSTED * top.cells.items.length
+    // With clipped values the curve alone does not say how the icons look.
+    best = { img: fixed, cells: top.cells, curve, icons: seen, n: top.n, note, ...(sure && !fit.forward.some(Boolean) && { shift: curveShift(curve) }) }
+    if (sure) break
   }
   if (hdr && hdr.n > Math.max(before, best?.n ?? 0)) return hdr
   if (!best) return kept(`no colour fit (${tried.length ? tried.join('; ') : 'no item background candidates'}; panel ${panelColours(img, area)})`)
   if (best.n <= before + Math.max(1, 0.1 * before)) return kept(best.note)
-  return { img: best.img, picture: best.img, cells: best.cells, curve: best.curve, icons: best.icons, note: best.note, white: Math.min(255, ...best.curve.map((c) => c[255])) }
+  return { img: best.img, picture: best.img, cells: best.cells, curve: best.curve, icons: best.icons, note: best.note, white: Math.min(255, ...best.curve.map((c) => c[255])), shift: best.shift }
 }
 
 /** The panel's most common colours (rounded to 8), for the log: what the

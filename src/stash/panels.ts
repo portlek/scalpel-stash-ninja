@@ -1,8 +1,11 @@
 /** The item panels open in a frame: the stash, the inventory, or both. */
 
 import type { Rgba } from '../core/image'
+import { curveOf, type Shift } from '../core/shift'
+import { applyCurve, type Curve, undoGain } from '../core/tone'
 import { asDrawn, calibrate, type Calibration, recognised, TRUSTED, trueColours } from './calibrate'
 import { type Cells, findItems, panelRect } from './detect'
+import { iconsThroughGain } from './hdr'
 import { type IconGroup, identify } from './identify'
 import { findInventory, inventoryRect } from './inventory'
 
@@ -27,21 +30,50 @@ function withoutWorld(p: Panels): Panels {
   return { ...p, stash: { ...p.stash, items: [] } }
 }
 
+/** `img` with a `known` shift undone; null when that is not its shift: the item
+ *  background must come out as the game draws it, and items be recognised. */
+function byKnown(img: Rgba, icons: IconGroup[], known: Shift, withInventory: boolean): Panels | null {
+  const byGain = 'gain' in known
+  const back = byGain ? undoGain(known.gain) : null
+  const curve: Curve = back ? [back, back, back] : curveOf(known as { curve: number[][] })
+  const mapped = applyCurve(img, curve)
+  const stash = findItems(mapped, panelRect(img.width, img.height))
+  const inventory = withInventory ? findInventory(mapped) : { ...stash, items: [] }
+  const seen = byGain ? iconsThroughGain(icons, known.gain) : icons
+  const p = withoutWorld({
+    img: mapped, picture: byGain ? img : mapped, curve, icons: seen, white: Math.min(255, ...curve.map((c) => c[255])), shift: known, note: '', stash, inventory,
+  })
+  const open = [p.stash, p.inventory].filter((c) => c.items.length)
+  if (!open.length || !open.every((c) => trueColours(mapped, c))) return null
+  const n = open.reduce((sum, c) => sum + recognised(p.picture, c, seen), 0)
+  const all = open.reduce((sum, c) => sum + c.items.length, 0)
+  // Gear is not recognised in any colours.
+  if (n < 0.3 * all) return null
+  return { ...p, note: `colours as last time (${byGain ? `${known.gain.toFixed(2)} times as bright` : 'a fitted curve'}): ${n}/${all} recognised` }
+}
+
 /**
  * The items of the stash and, `withInventory`, of the inventory in `img`, with
  * the frame's colour shift undone when it has one (see calibrate). The shift
  * is the same all over the frame, so it is fitted on one panel, whichever
- * gets more items recognised.
+ * gets more items recognised. `known` is the shift found before, if any.
  */
-export function findPanels(img: Rgba, icons: IconGroup[], withInventory: boolean): Panels {
+export function findPanels(img: Rgba, icons: IconGroup[], withInventory: boolean, known: Shift | null = null): Panels {
+  // A frame that shows the colours as they are needs no shift, known or not.
+  const drawn = (cells: Cells) => trueColours(img, cells)
+  const quickly = () => (known && !drawn(findItems(img, panelRect(img.width, img.height))) ? byKnown(img, icons, known, withInventory) : null)
   const none: Cells = { items: [], cell: 0, navy: { rg: 0, b0: 0, b1: 0, gap: 0 } }
   if (!withInventory) {
+    const quick = quickly()
+    if (quick) return quick
     const cal = calibrate(img, icons)
     return inFrame(cal, { stash: cal.cells, inventory: none })
   }
   const inventory = findInventory(img)
-  if (trueColours(img, inventory)) return withoutWorld(inFrame(asDrawn(img, icons, inventory), { inventory }))
+  if (drawn(inventory)) return withoutWorld(inFrame(asDrawn(img, icons, inventory), { inventory }))
 
+  const quick = quickly()
+  if (quick) return quick
   const cal = calibrate(img, icons)
   const byStash = inFrame(cal, { stash: cal.cells })
   if (cal.cells.items.length && !cal.note) return byStash

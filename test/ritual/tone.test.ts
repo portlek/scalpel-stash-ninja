@@ -33,4 +33,16 @@ describe('the Ritual window, whatever the colours', () => {
     reader.read(hdr, digitTemplates(1440))
     expect(named(read(hdr, reader)).size).toBeGreaterThan(18)
   }, 30_000)
+
+  it('starts with the gain another window found, and drops a wrong one', async () => {
+    const reader = new RitualReader(ritualIcons())
+    const img = await ritualFrame('favours-live-1440p.webp', 1440)
+    const right = named(read(img))
+    reader.start(5.4)
+    expect(named(read(applyCurve(img, SHIFTS['HDR 5.4x']), reader)).size).toBe(right.size)
+    expect(reader.gain).toBe(5.4)
+    reader.start(5.4)
+    expect(named(read(img, reader))).toEqual(right)
+    expect(reader.note).toBe('')
+  }, 30_000)
 })

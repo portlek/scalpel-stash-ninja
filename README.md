@@ -114,7 +114,7 @@ Pressing the hotkey takes pictures of the game window. It sends nothing to the g
 
 **Currency Exchange** (`src/exchange/`): the tiles are found by their thin light frames, and tesseract.js reads the names. The rates per currency are the ones behind Scalpel's Price Check, looked up item by item and kept for 10 minutes.
 
-**HDR and other colours** (`src/core/tone.ts`): with HDR on, the capture shows everything several times too bright and clips the rest to white. There is nothing to set for it: the plugin finds how much brighter the picture is and takes that back, in every window. Darker and washed-out pictures work too. What stays unclear gets no price rather than a wrong one.
+**HDR and other colours** (`src/core/tone.ts`): with HDR on, the capture shows everything several times too bright and clips the rest to white. There is nothing to set for it: the plugin finds how much brighter the picture is and takes that back, in every window. Darker and washed-out pictures work too. What it found is kept and tried first the next time, which makes the reading of a stash faster. What stays unclear gets no price rather than a wrong one.
 
 **Prices** come from the poe.ninja snapshot Scalpel already keeps for Price Check, for the league selected in Scalpel. The labels are drawn on Scalpel's click-through annotation overlay.
 
@@ -124,7 +124,7 @@ The first run downloads the OCR engine and English data (a few MB) from jsDelivr
 
 ## Something not recognised?
 
-Please open an issue with the picture and the text of **Last reading** (turn on developer mode in Scalpel's settings, then press **Save** and **Copy** in the plugin's tab). A screenshot can look right where the capture does not.
+Please open an issue with the picture and the text of **Last reading** (turn on developer mode in Scalpel's settings, then press **Save** and **Copy** in the plugin's tab). A screenshot can look right where the capture does not. The text includes the game's display settings (resolution, HDR, brightness, upscaling) from its config file, and nothing else of that file.
 
 ## Development
 
