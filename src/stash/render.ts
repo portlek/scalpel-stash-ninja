@@ -4,7 +4,7 @@ import { type BoxSpec, captionOf, drawBox, type Icons, money } from '../core/box
 import { COLOR, esc, FONT, type Measure, plate, svg } from '../core/draw'
 import type { Box } from '../core/image'
 import { type Currency, formatValue, type PriceBook } from '../core/prices'
-import { placeAt, type Spots } from '../core/spot'
+import { inventoryEdge, mount, type Place, placeAt, type Spots, stashEdge, windowEdges } from '../core/spot'
 import type { StashItem, Summary } from './analyze'
 import { gridRect } from './inventory'
 
@@ -135,19 +135,21 @@ function renderSummary(sections: Section[], width: number, height: number, measu
   const away = Math.round(size * 1.5)
   const grid = gridRect(width, height)
   const cells = [...sections[0].items.map((i) => i.box), ...(sections[0].waiting ?? [])]
-  const place = (w: number, h: number) => {
-    let x: number
+  const frame = { width, height }
+  const byStash = sections[0].panel === 'stash'
+  const homes = [...(byStash ? [stashEdge(frame)] : []), inventoryEdge(frame), ...windowEdges(frame)]
+  const place: Place = (w, h) => {
     let y = Math.max(0, Math.min(...cells.map((b) => b.y), height - h))
-    if (sections[0].panel === 'stash') {
-      // Beside the stash panel; if there is no room, over its top-right corner.
-      const right = Math.max(opt.panelRight, ...cells.map((b) => b.x + b.w))
-      x = right + away
-      if (x + w > width) x = Math.max(0, right - w)
-    } else x = Math.max(0, grid.x - away - w)
     // With the inventory open, above the height of its grid: a Titan's extra
     // cells are left of the grid, and the box would keep the mouse from them.
     if (sections.some((s) => s.panel === 'inventory')) y = Math.max(0, Math.min(y, grid.y - away - h))
-    return { x, y }
+    if (!byStash) return mount(inventoryEdge(frame), w, y, frame, () => 0)
+    const last = Math.max(...cells.map((b) => b.x + b.w))
+    const edge = stashEdge(frame)
+    // The panel is wider than it should be: beside its last item.
+    if (last > edge.x && last + away + w <= width) return { x: last + away, y }
+    // On the stash panel's edge; if there is no room, over its top-right corner.
+    return mount(edge, w, y, frame, () => Math.max(0, Math.max(opt.panelRight, last) - w))
   }
-  return drawBox(spec, placeAt(opt.spots?.[sections[0].panel], { width, height }, place), { size, measure, icons: opt.icons ?? {} })
+  return drawBox(spec, placeAt(opt.spots?.[sections[0].panel], homes, frame, place), { size, measure, homes, icons: opt.icons ?? {} })
 }

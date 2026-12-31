@@ -4,7 +4,7 @@
 import { type BoxSpec, captionOf, drawBox, type Icons, money } from '../core/box'
 import { COLOR, type Measure, plate, svg } from '../core/draw'
 import { type Currency, formatValue, type PriceBook } from '../core/prices'
-import { placeAt, type Spot } from '../core/spot'
+import { type Home, inventoryEdge, mount, placeAt, type Spot, windowEdges } from '../core/spot'
 import { type Grid, COLS, ROWS } from './grid'
 import { label } from './label'
 import type { Reward } from './rewards'
@@ -93,7 +93,9 @@ function renderList(rewards: Reward[], grid: Grid, o: ViewOptions, busy?: string
   const size = Math.max(11, Math.round(0.0118 * height))
   const left = grid.x + COLS * grid.pitch + FRAME * height
   const room = width - INVENTORY * height - left - size
-  const place = placeAt(o.spot, o, (w) => ({ x: Math.max(0, Math.min(left + size * 0.5, width - w)), y: grid.y }))
+  const after: Home = { edge: 'after', x: left, side: 'left' }
+  const homes = [after, { edge: 'before', x: grid.x - FRAME * height, side: 'right' } as Home, inventoryEdge(o), ...windowEdges(o)]
+  const place = placeAt(o.spot, homes, o, (w) => mount(after, w, grid.y, o, () => Math.max(0, width - w)))
   let covers = false
   const box = drawBox(spec, (w, h) => {
     const at = place(w, h)
@@ -103,7 +105,7 @@ function renderList(rewards: Reward[], grid: Grid, o: ViewOptions, busy?: string
     covers = !beside && !clear
     return at
   }, {
-    size, measure: o.measure, icons: o.icons ?? {}, maxWidth: Math.max(size * 19, room), minWidth: Math.min(size * 19, room),
+    size, measure: o.measure, homes, icons: o.icons ?? {}, maxWidth: Math.max(size * 19, room), minWidth: Math.min(size * 19, room),
     minSize: Math.max(10, Math.round(0.0098 * height)),
   })
   return busy && covers ? null : box

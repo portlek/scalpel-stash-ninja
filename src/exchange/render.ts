@@ -4,7 +4,7 @@ import { type BoxSpec, captionOf, drawBox, type Icons, type Run } from '../core/
 import { COLOR, type Measure, plate, svg } from '../core/draw'
 import type { Box } from '../core/image'
 import { type Currency, formatValue, type PriceBook } from '../core/prices'
-import { placeAt, type Spot } from '../core/spot'
+import { type Home, mount, type Place, placeAt, type Spot, windowEdges } from '../core/spot'
 import { amountText, type Flip, flipText, marginText, type Quote } from './flips'
 import type { FlipSort } from '../settings'
 import type { Tile } from './read'
@@ -128,13 +128,18 @@ function renderList(items: Item[], width: number, height: number, measure: Measu
   const boxes: Box[] = items.map((i) => i.tile.box)
   const left = Math.min(...boxes.map((b) => b.x)) - TABS * height
   const right = Math.max(...boxes.map((b) => b.x + b.w)) + FRAME * height
-  const place = (w: number, h: number) => ({
+  const frame = { width, height }
+  const after: Home = { edge: 'after', x: right, side: 'left' }
+  const before: Home = { edge: 'before', x: left, side: 'right' }
+  const homes = [after, before, ...windowEdges(frame)]
+  const place: Place = (w, h) => {
     // Beside the window, where there is room; else over its tabs.
-    x: right + w <= width ? right : left - w >= 0 ? left - w : Math.max(0, left),
-    y: Math.max(0, Math.min(Math.min(...boxes.map((b) => b.y)), height - h)),
-  })
+    const y = Math.max(0, Math.min(Math.min(...boxes.map((b) => b.y)), height - h))
+    const at = mount(after, w, y, frame, () => 0)
+    return at.on ? at : mount(before, w, y, frame, () => Math.max(0, left))
+  }
   const size = Math.max(11, Math.round(height * 0.0125))
   // Smaller letters rather than a list over the items, unless there is hardly any room.
   const room = Math.max(width - right, left)
-  return drawBox(spec, placeAt(o.spot, { width, height }, place), { size, measure, icons: o.icons ?? {}, ...(room > size * 30 && { maxWidth: Math.floor(room), minSize: Math.max(10, Math.round(height * 0.0098)) }) })
+  return drawBox(spec, placeAt(o.spot, homes, frame, place), { size, measure, homes, icons: o.icons ?? {}, ...(room > size * 30 && { maxWidth: Math.floor(room), minSize: Math.max(10, Math.round(height * 0.0098)) }) })
 }

@@ -6,6 +6,7 @@ import { canvasMeasure } from '../core/draw'
 import { wireHover } from '../core/hover'
 import type { Rgba } from '../core/image'
 import type { PriceBook } from '../core/prices'
+import type { Spot } from '../core/spot'
 import { redraw } from '../core/redraw'
 import { digitTemplates, ritualIcons } from '../data'
 import { ms, type Report, type Session } from '../session'
@@ -44,7 +45,7 @@ export async function priceRitual(s: Session, first: Frame): Promise<Report | nu
   const icons = currencyIcons(s.ctx.getPoeVersion())
   const measure = canvasMeasure()
   const view = ({ width, height }: Rgba, book: PriceBook) => ({ width, height, book, currency: s.cfg.currency, caption: s.ctx.getLeague(), measure, icons, spot: s.cfg.boxSpots.ritual })
-  const show = (svg: string, scale: number) => wireHover(s.ctx, s.showSvg(svg, scale), scale, { onMove: (to) => moveBox(s.ctx, s.cfg, 'ritual', to) })
+  const show = (svg: string, scale: number, onMove?: (to: Spot) => void) => wireHover(s.ctx, s.showSvg(svg, scale), scale, { onMove })
 
   // The box fills up while the rewards are read, and never loses any: a frame
   // can be read more than once.
@@ -94,7 +95,15 @@ export async function priceRitual(s: Session, first: Frame): Promise<Report | nu
   const { state } = await filter
   if (!got?.read || !s.current()) return null
   const { read, tries, frame } = got
-  show(renderRitual(read.rewards, read.grid, view(frame.img, prices)), frame.scale)
+  const draw = () => {
+    show(renderRitual(read.rewards, read.grid, view(frame.img, prices)), frame.scale, (to) => {
+      moveBox(s.ctx, s.cfg, 'ritual', to)
+      if (!s.current()) return
+      draw()
+      if (state === 'on') s.warn(FILTER_WARNING)
+    })
+  }
+  draw()
   if (state === 'on') s.warn(FILTER_WARNING)
   if (by.gain) void s.shift.set(by.gain === 1 ? null : { gain: by.gain }).catch(() => undefined)
   const log = [

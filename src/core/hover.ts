@@ -2,16 +2,20 @@
  *  for, a click on a column sorts, and the list can be dragged by its band. */
 
 import type { ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
+import { outline } from './draw'
 import type { Box } from './image'
-import { inside, type Spot } from './spot'
+import { type Home, homeNear, inside, mountedX, type Spot } from './spot'
 
 /** Marks what `wireHover` looks for: the list's box, each of its rows (a rect
  *  first), and the highlight each row shows. */
 export const HOVER = {
   box: 'data-summary',
-  /** All that moves with the box, and what it is dragged by. */
+  /** All that moves with the box, with the edges it can be mounted on; and what
+   *  it is dragged by. */
   panel: 'data-panel',
   grip: 'data-grip',
+  /** The shape a part of the box has when it is mounted on no edge. */
+  loose: 'data-loose',
   row: 'data-row',
   highlight: 'data-highlight',
   /** The name of a column that sorts the list (a rect first). */
@@ -23,7 +27,7 @@ export const HOVER = {
 export interface ListEvents {
   /** Which column was clicked. */
   onSort?(by: string): void
-  /** Where the list was dragged to. */
+  /** Where the list was dragged to: it is to be drawn again there. */
   onMove?(to: Spot): void
 }
 
@@ -60,17 +64,28 @@ export function wireHover(ctx: ScalpelPluginContext, svg: SVGSVGElement, scale: 
   }
 }
 
-/** Lets the box at `at` be dragged. `takeMouse` sets where the overlay gets the mouse. */
+/** So near (CSS px) the box is mounted on an edge, as in Scalpel. */
+const SNAP_RANGE = 60
+
+/** Lets the box at `at` be dragged. Near an edge it can be mounted on, a ghost
+ *  shows where it goes when it is let go. `takeMouse` sets where the overlay
+ *  gets the mouse. */
 function wireDrag(svg: SVGSVGElement, scale: number, at: Box, takeMouse: (area: Box) => void, onMove: (to: Spot) => void): void {
   const panel = svg.querySelector<SVGGElement>(`[${HOVER.panel}]`)
   const grip = svg.querySelector<SVGElement>(`[${HOVER.grip}]`)
   if (!panel || !grip) return
   const frame = svg.viewBox.baseVal
+  const homes = JSON.parse(panel.getAttribute(HOVER.panel)!) as Home[]
+  const radius = Number(svg.querySelector(`[${HOVER.box}]`)?.getAttribute('rx'))
+  const ghost = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+  for (const [k, v] of Object.entries(GHOST(scale))) ghost.setAttribute(k, v)
+  panel.before(ghost)
   let now = { x: at.x, y: at.y }
   grip.addEventListener('pointerdown', (down) => {
     if (down.button !== 0) return
     down.preventDefault()
     const from = now
+    let home: Home | null = null
     // All of the window: a fast mouse is ahead of the box, and outside the area
     // it would be the game's.
     takeMouse({ x: 0, y: 0, w: frame.width, h: frame.height })
@@ -81,18 +96,34 @@ function wireDrag(svg: SVGSVGElement, scale: number, at: Box, takeMouse: (area: 
       if (!(e.buttons & 1)) return end(e)
       now = inside(from.x + (e.clientX - down.clientX) * scale, from.y + (e.clientY - down.clientY) * scale, at.w, at.h, frame)
       panel.setAttribute('transform', `translate(${now.x - at.x} ${now.y - at.y})`)
+      for (const shape of panel.querySelectorAll(`[${HOVER.loose}]`)) shape.setAttribute('d', shape.getAttribute(HOVER.loose)!)
+      home = homeNear(homes, now.x, at.w, frame, SNAP_RANGE * scale)
+      if (home) ghost.setAttribute('d', outline(mountedX(home, at.w), now.y, at.w, at.h, radius, home.side))
+      ghost.style.opacity = home ? '1' : '0'
     }
     const end = (e: PointerEvent) => {
       if (e.pointerId !== down.pointerId) return
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', end)
       window.removeEventListener('pointercancel', end)
+      ghost.style.opacity = '0'
       // Closed meanwhile: the mouse is the game's again.
       if (svg.isConnected) takeMouse({ ...at, ...now })
-      if (now.x !== from.x || now.y !== from.y) onMove({ x: now.x / frame.width, y: now.y / frame.height })
+      if (now.x === from.x && now.y === from.y) return
+      const y = now.y / frame.height
+      onMove(home ? { edge: home.edge, y } : { x: now.x / frame.width, y })
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', end)
     window.addEventListener('pointercancel', end)
   })
 }
+
+/** Looks like the one Scalpel shows for its own windows. */
+const GHOST = (scale: number) => ({
+  fill: 'rgba(255,255,255,0.2)',
+  stroke: 'rgba(255,255,255,0.35)',
+  'stroke-width': String(2 * scale),
+  'stroke-dasharray': `${6 * scale} ${4 * scale}`,
+  style: 'opacity:0;transition:opacity 150ms linear',
+})

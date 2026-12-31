@@ -7,6 +7,7 @@ import { wireHover } from '../core/hover'
 import type { Box } from '../core/image'
 import { lineOcr, LOADING_OCR } from '../core/ocr'
 import { PairLookup } from '../core/pairs'
+import type { Spot } from '../core/spot'
 import { redraw } from '../core/redraw'
 import { ms, type Report, type Session } from '../session'
 import { FLIP_SORTS, moveBox, saveConfig } from '../settings'
@@ -57,11 +58,15 @@ export async function priceExchange(s: Session, first: Frame, tiles: Box[]): Pro
     void saveConfig(s.ctx, { flipSort: sort }).catch(() => undefined)
     draw()
   }
+  const onMove = (to: Spot) => {
+    moveBox(s.ctx, s.cfg, 'exchange', to)
+    draw()
+  }
   const draw = () => {
     if (!s.current()) return
     const opt = { book, currency: s.cfg.currency, caption: s.ctx.getLeague(), icons, busy: busy(), sort, spot: s.cfg.boxSpots.exchange }
     const svg = s.showSvg(renderFlips(items, img.width, img.height, measure, opt), scale)
-    wireHover(s.ctx, svg, scale, { onSort: sortBy, onMove: (to) => moveBox(s.ctx, s.cfg, 'exchange', to) })
+    wireHover(s.ctx, svg, scale, { onSort: sortBy, onMove })
   }
   const drawing = redraw(draw)
   const known = new Map<string, Item['flip']>()

@@ -13,7 +13,7 @@ A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 th
 
 The prices appear as they are found. Until all of them are there, an arrow turns in the box, and a line at the top of the screen says what the plugin is doing. Press the hotkey again, Esc, or click anywhere in the game to hide the prices. Everything is drawn in the theme picked in Scalpel.
 
-Is the box in the way? **Drag it by its top** once all prices are there. Each window remembers where you put it; **Reset places** in the plugin's tab puts them all back.
+Is the box in the way? **Drag it by its top** once all prices are there. Near the edge of a panel or of the game window it snaps into place. Each window remembers where you put it; **Reset places** in the plugin's tab puts them all back.
 
 It replaces [Ritual Ninja](https://github.com/portlek/scalpel-ritual-ninja) and [Rune Price Checker](https://github.com/portlek/scalpel-expedition): remove or disable those two. Their settings are not taken over.
 

@@ -4,9 +4,10 @@
  * frame px. What a row stands for is outlined while it is hovered (hover.ts).
  */
 
-import { COLOR, esc, FONT, type Measure, turning } from './draw'
+import { COLOR, esc, FONT, type Measure, outline, turning } from './draw'
 import { HOVER } from './hover'
 import type { Box } from './image'
+import type { Home, Place } from './spot'
 import { convert, type Currency, formatAmount, type PriceBook, type Unit, UNIT_SHORT } from './prices'
 
 /** A piece of a cell: text, or a currency: its picture and its short name, for
@@ -79,13 +80,20 @@ function grip(x: number, y: number, size: number): string {
 }
 
 /** The panel itself, with a band of `head` px at its top for the names. */
-function frame(x: number, y: number, w: number, h: number, head: number, size: number): string {
-  const r = Math.round(size * 0.6)
+function frame({ x, y, w, h }: Box, head: number, r: number, mounted?: Home['side']): string {
+  // The other shape is for when it is dragged off its edge (hover.ts).
+  const shape = (draw: (side?: Home['side']) => string) => `d="${draw(mounted)}" ${HOVER.loose}="${draw()}"`
+  const band = (side?: Home['side']) => {
+    const left = side === 'left' ? 0 : r
+    const right = side === 'right' ? 0 : r
+    return `M${x} ${y + head}V${y + left}a${left} ${left} 0 0 1 ${left} ${-left}H${x + w - right}a${right} ${right} 0 0 1 ${right} ${right}V${y + head}Z`
+  }
   return (
-    `<rect ${HOVER.box}="1" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="${COLOR.panel}"/>` +
-    `<path d="M${x} ${y + head}V${y + r}a${r} ${r} 0 0 1 ${r} ${-r}H${x + w - r}a${r} ${r} 0 0 1 ${r} ${r}V${y + head}Z" fill="${COLOR.card}"/>` +
+    `<rect ${HOVER.box}="1" x="${x}" y="${y}" width="${w}" height="${h}" rx="${r}" fill="none"/>` +
+    `<path ${shape((side) => outline(x, y, w, h, r, side))} fill="${COLOR.panel}"/>` +
+    `<path ${shape(band)} fill="${COLOR.card}"/>` +
     rule(x, y + head, w) +
-    `<rect x="${x + 0.5}" y="${y + 0.5}" width="${w - 1}" height="${h - 1}" rx="${r}" fill="none" stroke="${COLOR.border}"/>`
+    `<path ${shape((side) => outline(x + 0.5, y + 0.5, w - 1, h - 1, r, side))} fill="none" stroke="${COLOR.border}"/>`
   )
 }
 
@@ -109,11 +117,13 @@ export interface BoxOptions {
   maxWidth?: number
   minSize?: number
   minWidth?: number
+  /** The edges it can be mounted on when it is dragged. */
+  homes?: readonly Home[]
 }
 
 /** Draws the box where `place` puts one of its size. Once nothing more is to
  *  come, it can be dragged by its band: until then it is drawn again and again. */
-export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: number; y: number }, o: BoxOptions): string {
+export function drawBox(spec: BoxSpec, place: Place, o: BoxOptions): string {
   const { size, measure, icons } = o
   const line = Math.round(size * 1.7)
   const pad = Math.round(size * 1.15)
@@ -196,7 +206,7 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
   const x = Math.round(spot.x)
   const y = Math.round(spot.y)
   const left = x + pad
-  const out = [frame(x, y, total.w, total.h, band, size)]
+  const out = [frame({ x, y, ...total }, band, Math.round(size * 0.6), spot.on?.side)]
   // Apart from the box: they stay where they are when it is dragged.
   const highlights: string[] = []
 
@@ -285,7 +295,7 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
       top += Math.round(small * 1.55)
     }
   })
-  return `${highlights.join('')}<g ${HOVER.panel}="1" style="user-select:none">${out.join('')}</g>`
+  return `${highlights.join('')}<g ${HOVER.panel}="${esc(JSON.stringify(o.homes ?? [])).replace(/"/g, '&quot;')}" style="user-select:none">${out.join('')}</g>`
 
   /** Runs of which the last text is cut to `room` px. */
   function fitted(runs: Run[], room: number): Run[] {

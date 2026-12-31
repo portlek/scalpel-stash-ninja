@@ -55,6 +55,14 @@ export function svg(width: number, height: number, parts: string[]): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">${parts.join('')}</svg>`
 }
 
+/** The outline of a box, its corners round except on the side that is mounted. */
+export function outline(x: number, y: number, w: number, h: number, r: number, mounted?: 'left' | 'right'): string {
+  const left = mounted === 'left' ? 0 : r
+  const right = mounted === 'right' ? 0 : r
+  const turn = (by: number, dx: number, dy: number) => (by ? `a${by} ${by} 0 0 1 ${dx * by} ${dy * by}` : '')
+  return `M${x} ${y + left}${turn(left, 1, -1)}H${x + w - right}${turn(right, 1, 1)}V${y + h - right}${turn(right, -1, 1)}H${x + left}${turn(left, -1, -1)}Z`
+}
+
 /** A price on an item: a dark plate `box` with `text` in its middle, edged in
  *  the text's colour where that says something about the price. */
 export function plate({ x, y, w, h }: Box, text: string, size: number, color: string): string {

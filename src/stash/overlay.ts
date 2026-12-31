@@ -53,12 +53,16 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
     icons: currencyIcons(s.ctx.getPoeVersion()),
     caption: s.ctx.getLeague(),
     panelRight: stashRight(width, height),
-    spots: cfg.boxSpots,
   }
   const draw = () => {
     if (!s.current()) return
-    const svg = s.showSvg(renderPrices(sections, width, height, measure, opt), frame.scale)
-    wireHover(s.ctx, svg, frame.scale, { onMove: (to) => moveBox(s.ctx, cfg, open[0], to) })
+    const svg = s.showSvg(renderPrices(sections, width, height, measure, { ...opt, spots: cfg.boxSpots }), frame.scale)
+    wireHover(s.ctx, svg, frame.scale, {
+      onMove: (to) => {
+        moveBox(s.ctx, cfg, open[0], to)
+        draw()
+      },
+    })
   }
   const drawing = redraw(draw)
   try {
