@@ -5,6 +5,7 @@ import type { Rgba } from '../../src/core/image'
 import { priceBook } from '../../src/core/prices'
 import { digitTemplates, ritualIcons } from '../../src/data'
 import { type Reading, rewardSteps } from '../../src/ritual/rewards'
+import type { Spot } from '../../src/core/spot'
 import { sameRewards } from '../../src/ritual/steady'
 import { RitualReader } from '../../src/ritual/tone'
 import { renderPartial } from '../../src/ritual/view'
@@ -21,9 +22,9 @@ async function under(img: Rgba, svg: string): Promise<Rgba> {
 }
 
 describe('the list while the Ritual window is still read', () => {
-  const list = (r: Reading, { width, height }: { width: number; height: number }) => {
+  const list = (r: Reading, { width, height }: { width: number; height: number }, spot?: Spot) => {
     const book = priceBook([...new Set(r.rewards.flatMap((x) => x.items.map((i) => i.name)))].map((name, i) => ({ name, category: 'currency', chaosValue: i + 1 }) as never), 2)
-    return renderPartial(r.rewards, r.grid, { width, height, book, currency: 'auto', caption: 'Test', measure: roughMeasure }, 'Reading the rewards…')
+    return renderPartial(r.rewards, r.grid, { width, height, book, currency: 'auto', caption: 'Test', measure: roughMeasure, spot }, 'Reading the rewards…')
   }
 
   it.each([['favours-live-1440p.webp', 1440], ['favours-poor-1440p.png', 1440], ['favours-live-1440p.webp', 1080]])('%s at %ip: changes nothing in the next capture', async (file, height) => {
@@ -40,6 +41,9 @@ describe('the list while the Ritual window is still read', () => {
     const img = await ritualFrame('favours-live-1440p.webp', 1440)
     const r = read(img)!
     expect(list(r, { width: Math.round(r.grid.x + 13 * r.grid.pitch), height: 1440 })).toBeNull()
+    // Nor when it was dragged there.
+    expect(list(r, img, { x: r.grid.x / img.width, y: 0.5 })).toBeNull()
+    expect(list(r, img, { x: 0.8, y: 0.1 })).not.toBeNull()
   }, 30_000)
 
   it('gets every reward as it is recognised', async () => {

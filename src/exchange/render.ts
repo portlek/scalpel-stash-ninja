@@ -4,6 +4,7 @@ import { type BoxSpec, captionOf, drawBox, type Icons, type Run } from '../core/
 import { COLOR, type Measure, plate, svg } from '../core/draw'
 import type { Box } from '../core/image'
 import { type Currency, formatValue, type PriceBook } from '../core/prices'
+import { placeAt, type Spot } from '../core/spot'
 import { amountText, type Flip, flipText, marginText, type Quote } from './flips'
 import type { FlipSort } from '../settings'
 import type { Tile } from './read'
@@ -78,6 +79,8 @@ export interface RenderOptions {
   /** What is still being done: more items or rates are to come. */
   busy?: string
   sort?: FlipSort
+  /** Where the list was dragged to. */
+  spot?: Spot
 }
 
 export function renderFlips(items: Item[], width: number, height: number, measure: Measure, o: RenderOptions): string {
@@ -133,5 +136,5 @@ function renderList(items: Item[], width: number, height: number, measure: Measu
   const size = Math.max(11, Math.round(height * 0.0125))
   // Smaller letters rather than a list over the items, unless there is hardly any room.
   const room = Math.max(width - right, left)
-  return drawBox(spec, place, { size, measure, icons: o.icons ?? {}, ...(room > size * 30 && { maxWidth: Math.floor(room), minSize: Math.max(10, Math.round(height * 0.0098)) }) })
+  return drawBox(spec, placeAt(o.spot, { width, height }, place), { size, measure, icons: o.icons ?? {}, ...(room > size * 30 && { maxWidth: Math.floor(room), minSize: Math.max(10, Math.round(height * 0.0098)) }) })
 }

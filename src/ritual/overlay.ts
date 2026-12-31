@@ -9,6 +9,7 @@ import type { PriceBook } from '../core/prices'
 import { redraw } from '../core/redraw'
 import { digitTemplates, ritualIcons } from '../data'
 import { ms, type Report, type Session } from '../session'
+import { moveBox } from '../settings'
 import { readRitualFilter } from './filter'
 import { cellBox, COLS, ROWS } from './grid'
 import type { Reading, Reward } from './rewards'
@@ -42,8 +43,8 @@ export async function priceRitual(s: Session, first: Frame): Promise<Report | nu
   let unread: Frame | null = first
   const icons = currencyIcons(s.ctx.getPoeVersion())
   const measure = canvasMeasure()
-  const view = ({ width, height }: Rgba, book: PriceBook) => ({ width, height, book, currency: s.cfg.currency, caption: s.ctx.getLeague(), measure, icons })
-  const show = (svg: string, scale: number) => wireHover(s.ctx, s.showSvg(svg, scale), scale)
+  const view = ({ width, height }: Rgba, book: PriceBook) => ({ width, height, book, currency: s.cfg.currency, caption: s.ctx.getLeague(), measure, icons, spot: s.cfg.boxSpots.ritual })
+  const show = (svg: string, scale: number) => wireHover(s.ctx, s.showSvg(svg, scale), scale, { onMove: (to) => moveBox(s.ctx, s.cfg, 'ritual', to) })
 
   // The box fills up while the rewards are read, and never loses any: a frame
   // can be read more than once.

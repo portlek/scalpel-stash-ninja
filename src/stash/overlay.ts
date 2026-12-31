@@ -9,6 +9,7 @@ import { DIGIT_PARAMS, LazyOcr, type Ocr } from '../core/ocr'
 import { redraw } from '../core/redraw'
 import { digitTemplates } from '../data'
 import { ms, type Report, type Session } from '../session'
+import { moveBox } from '../settings'
 import { analyze, type StashItem, summarize } from './analyze'
 import { panelRect, stashRight } from './detect'
 import { inventoryRect } from './inventory'
@@ -52,9 +53,12 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
     icons: currencyIcons(s.ctx.getPoeVersion()),
     caption: s.ctx.getLeague(),
     panelRight: stashRight(width, height),
+    spots: cfg.boxSpots,
   }
   const draw = () => {
-    if (s.current()) wireHover(s.ctx, s.showSvg(renderPrices(sections, width, height, measure, opt), frame.scale), frame.scale)
+    if (!s.current()) return
+    const svg = s.showSvg(renderPrices(sections, width, height, measure, opt), frame.scale)
+    wireHover(s.ctx, svg, frame.scale, { onMove: (to) => moveBox(s.ctx, cfg, open[0], to) })
   }
   const drawing = redraw(draw)
   try {

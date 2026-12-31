@@ -4,7 +4,8 @@
 import { type BoxSpec, captionOf, drawBox, type Icons, money } from '../core/box'
 import { COLOR, type Measure, plate, svg } from '../core/draw'
 import { type Currency, formatValue, type PriceBook } from '../core/prices'
-import { type Grid, COLS } from './grid'
+import { placeAt, type Spot } from '../core/spot'
+import { type Grid, COLS, ROWS } from './grid'
 import { label } from './label'
 import type { Reward } from './rewards'
 import { summarize } from './summary'
@@ -26,6 +27,8 @@ export interface ViewOptions {
   caption: string
   measure: Measure
   icons?: Icons
+  /** Where the list was dragged to. */
+  spot?: Spot
 }
 
 /** The list alone, while the window is still captured: what is drawn over the
@@ -90,11 +93,18 @@ function renderList(rewards: Reward[], grid: Grid, o: ViewOptions, busy?: string
   const size = Math.max(11, Math.round(0.0118 * height))
   const left = grid.x + COLS * grid.pitch + FRAME * height
   const room = width - INVENTORY * height - left - size
-  let x = 0
-  const place = (w: number) => ({ x: (x = Math.max(0, Math.min(left + size * 0.5, width - w))), y: grid.y })
-  const box = drawBox(spec, place, {
+  const place = placeAt(o.spot, o, (w) => ({ x: Math.max(0, Math.min(left + size * 0.5, width - w)), y: grid.y }))
+  let covers = false
+  const box = drawBox(spec, (w, h) => {
+    const at = place(w, h)
+    // The grid, and the column before it, where it is looked for too.
+    const beside = at.x >= grid.x + (COLS + 0.25) * grid.pitch || at.x + w <= grid.x - 1.25 * grid.pitch
+    const clear = at.y >= grid.y + (ROWS + 0.25) * grid.pitch || at.y + h <= grid.y - 0.25 * grid.pitch
+    covers = !beside && !clear
+    return at
+  }, {
     size, measure: o.measure, icons: o.icons ?? {}, maxWidth: Math.max(size * 19, room), minWidth: Math.min(size * 19, room),
     minSize: Math.max(10, Math.round(0.0098 * height)),
   })
-  return busy && x < grid.x + (COLS + 0.25) * grid.pitch ? null : box
+  return busy && covers ? null : box
 }

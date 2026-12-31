@@ -1,5 +1,6 @@
 import type { ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import { CURRENCIES, type Currency } from './core/prices'
+import { type BoxName, type Spot, type Spots, validSpots } from './core/spot'
 
 /** The order of the flips: `best` is by profit times volume. */
 export const FLIP_SORTS = ['best', 'profit', 'volume'] as const
@@ -12,6 +13,8 @@ export interface Config {
   /** Close the overlay when clicking anywhere in the game. Scalpel takes this
    *  for the whole overlay, so it cannot differ between the windows. */
   dismissOnClick: boolean
+  /** Where the boxes were dragged to; the others are where they fit best. */
+  boxSpots: Spots
 
   // Stash and inventory
   /** Cells whose stack is worth less than this many exalted orbs get no label. */
@@ -37,6 +40,7 @@ export interface Config {
 export const DEFAULT_CONFIG: Config = {
   currency: 'auto',
   dismissOnClick: true,
+  boxSpots: {},
   minLabel: 0,
   showUnknown: true,
   showSummary: true,
@@ -51,6 +55,7 @@ const KEYS = Object.keys(DEFAULT_CONFIG) as (keyof Config)[]
 function valid(key: keyof Config, v: unknown): boolean {
   if (key === 'currency') return CURRENCIES.includes(v as Currency)
   if (key === 'flipSort') return FLIP_SORTS.includes(v as FlipSort)
+  if (key === 'boxSpots') return validSpots(v)
   if (key === 'minLabel') return typeof v === 'number' && Number.isFinite(v) && v >= 0
   return typeof v === 'boolean'
 }
@@ -67,4 +72,10 @@ export async function loadConfig(ctx: ScalpelPluginContext): Promise<Config> {
 
 export async function saveConfig(ctx: ScalpelPluginContext, change: Partial<Config>): Promise<void> {
   await Promise.all(Object.entries(change).map(([k, v]) => ctx.storage.set(k, v)))
+}
+
+/** Keeps where a box was dragged to, for this reading and the next ones. */
+export function moveBox(ctx: ScalpelPluginContext, cfg: Config, name: BoxName, to: Spot): void {
+  cfg.boxSpots = { ...cfg.boxSpots, [name]: to }
+  void saveConfig(ctx, { boxSpots: cfg.boxSpots }).catch((e) => ctx.log('stash ninja: place of the box not saved', e))
 }

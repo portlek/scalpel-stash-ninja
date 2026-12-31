@@ -9,7 +9,7 @@ import { lineOcr, LOADING_OCR } from '../core/ocr'
 import { PairLookup } from '../core/pairs'
 import { redraw } from '../core/redraw'
 import { ms, type Report, type Session } from '../session'
-import { FLIP_SORTS, saveConfig } from '../settings'
+import { FLIP_SORTS, moveBox, saveConfig } from '../settings'
 import { bestFlip, flipText, marginText } from './flips'
 import { readTiles } from './read'
 import { type Item, renderFlips } from './render'
@@ -59,8 +59,9 @@ export async function priceExchange(s: Session, first: Frame, tiles: Box[]): Pro
   }
   const draw = () => {
     if (!s.current()) return
-    const opt = { book, currency: s.cfg.currency, caption: s.ctx.getLeague(), icons, busy: busy(), sort }
-    wireHover(s.ctx, s.showSvg(renderFlips(items, img.width, img.height, measure, opt), scale), scale, sortBy)
+    const opt = { book, currency: s.cfg.currency, caption: s.ctx.getLeague(), icons, busy: busy(), sort, spot: s.cfg.boxSpots.exchange }
+    const svg = s.showSvg(renderFlips(items, img.width, img.height, measure, opt), scale)
+    wireHover(s.ctx, svg, scale, { onSort: sortBy, onMove: (to) => moveBox(s.ctx, s.cfg, 'exchange', to) })
   }
   const drawing = redraw(draw)
   const known = new Map<string, Item['flip']>()

@@ -44,6 +44,12 @@ describe('drawBox', () => {
     expect(svg).toContain('data-row="0"')
     expect(svg).toContain('data-highlight="0" style="display:none"')
   })
+  it('is dragged by its band once all is there, without what the rows stand for', () => {
+    const { svg } = draw()
+    expect(svg).toContain('data-grip="1"')
+    expect(svg.indexOf('data-highlight')).toBeLessThan(svg.indexOf('data-panel'))
+    expect(drawBox({ ...spec, busy: 'Pricing…' }, () => ({ x: 0, y: 0 }), { size: 16, measure: roughMeasure, icons: {} })).not.toContain('data-grip')
+  })
   it('says that more is to come, and turns an arrow meanwhile', () => {
     expect(draw().svg).not.toContain('data-busy')
     const svg = drawBox({ ...spec, busy: 'Pricing… 3 of 9' }, () => ({ x: 0, y: 0 }), { size: 16, measure: roughMeasure, icons: {} })

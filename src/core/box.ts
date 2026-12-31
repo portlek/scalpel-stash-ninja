@@ -71,6 +71,13 @@ export function captionOf(league: string, book: PriceBook): string {
 
 const NAME = 'Stash Ninja'
 
+/** Dots that say the box can be dragged, around (`x`, `y`). */
+function grip(x: number, y: number, size: number): string {
+  const step = size * 0.36
+  const dots = [-1, 0, 1].flatMap((c) => [-0.5, 0.5].map((r) => `<circle cx="${(x + c * step).toFixed(1)}" cy="${(y + r * step).toFixed(1)}" r="${(size * 0.09).toFixed(1)}"/>`))
+  return `<g fill="${COLOR.dim}">${dots.join('')}</g>`
+}
+
 /** The panel itself, with a band of `head` px at its top for the names. */
 function frame(x: number, y: number, w: number, h: number, head: number, size: number): string {
   const r = Math.round(size * 0.6)
@@ -104,7 +111,8 @@ export interface BoxOptions {
   minWidth?: number
 }
 
-/** Draws the box where `place` puts one of its size. */
+/** Draws the box where `place` puts one of its size. Once nothing more is to
+ *  come, it can be dragged by its band: until then it is drawn again and again. */
 export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: number; y: number }, o: BoxOptions): string {
   const { size, measure, icons } = o
   const line = Math.round(size * 1.7)
@@ -159,7 +167,7 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
   const edge = Math.round(size * 0.45)
   const pill = Math.round(size * 0.65)
   const others = Math.max(
-    measure(NAME, large, true) + (spec.busy ? large * 2 : 0),
+    measure(NAME, large, true) + large * 2,
     measure(caption, small, false),
     ...spec.sections.flatMap((s) => [
       heading(s.title) + 2 * gap + width(s.total ?? [], large, true) + 2 * pill,
@@ -189,6 +197,8 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
   const y = Math.round(spot.y)
   const left = x + pad
   const out = [frame(x, y, total.w, total.h, band, size)]
+  // Apart from the box: they stay where they are when it is dragged.
+  const highlights: string[] = []
 
   let top = y + Math.round(pad * 0.6)
   out.push(
@@ -196,6 +206,12 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
     `<text x="${left}" y="${top + Math.round(large * 1.1 + small)}" font-family="${FONT}" font-size="${small}" fill="${spec.busy ? COLOR.text : COLOR.dim}">${esc(cut(caption, w, (s) => measure(s, small, false)))}</text>`,
   )
   if (spec.busy) out.push(turning(left + w - large * 0.5, top + large * 0.52, large * 0.42))
+  else {
+    out.push(
+      grip(left + w - large * 0.5, top + large * 0.52, large),
+      `<rect ${HOVER.grip}="1" x="${x}" y="${y}" width="${total.w}" height="${band}" fill="transparent" pointer-events="all" style="cursor:move;touch-action:none"/>`,
+    )
+  }
   top = y + head
   let k = 0
   spec.sections.forEach((s, i) => {
@@ -256,6 +272,8 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
       })
       out.push(
         `<g ${HOVER.row}="${k}"${r.faded ? ' opacity="0.6"' : ''}><rect x="${left - edge}" y="${top}" width="${w + 2 * edge}" height="${line}" rx="${round}" fill="transparent" pointer-events="all"/>${cells.join('')}</g>`,
+      )
+      highlights.push(
         `<g ${HOVER.highlight}="${k}" style="display:none">${r.marks.map((b) => mark(b, size)).join('')}</g>`,
       )
       top += line
@@ -267,7 +285,7 @@ export function drawBox(spec: BoxSpec, place: (w: number, h: number) => { x: num
       top += Math.round(small * 1.55)
     }
   })
-  return out.join('')
+  return `${highlights.join('')}<g ${HOVER.panel}="1" style="user-select:none">${out.join('')}</g>`
 
   /** Runs of which the last text is cut to `room` px. */
   function fitted(runs: Run[], room: number): Run[] {

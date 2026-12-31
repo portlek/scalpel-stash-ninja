@@ -47,6 +47,12 @@ function GeneralCard({ cfg, set, clickDismiss }: CardProps & { clickDismiss: boo
         checked={cfg.dismissOnClick}
         onChange={(dismissOnClick) => set({ dismissOnClick })}
       />
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+        <div style={text}>Drag the box with the totals by its top to move it. Each window remembers its own place.</div>
+        <Button size="sm" onClick={() => set({ boxSpots: {} })}>
+          Reset places
+        </Button>
+      </div>
       <Banner tone="warn" message={cfg.dismissOnClick === clickDismiss ? null : 'Restart Scalpel to apply this change.'} />
     </Section>
   )

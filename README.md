@@ -13,6 +13,8 @@ A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 th
 
 The prices appear as they are found. Until all of them are there, an arrow turns in the box, and a line at the top of the screen says what the plugin is doing. Press the hotkey again, Esc, or click anywhere in the game to hide the prices. Everything is drawn in the theme picked in Scalpel.
 
+Is the box in the way? **Drag it by its top** once all prices are there. Each window remembers where you put it; **Reset places** in the plugin's tab puts them all back.
+
 It replaces [Ritual Ninja](https://github.com/portlek/scalpel-ritual-ninja) and [Rune Price Checker](https://github.com/portlek/scalpel-expedition): remove or disable those two. Their settings are not taken over.
 
 ## Stash and inventory
@@ -92,6 +94,7 @@ Everything is in the plugin's **Stash Ninja** tab in Scalpel:
 - **Hotkey:** Ctrl+R, unless you already use that key in Scalpel: then click the field and press another one (the same binding as **Toggle Stash Ninja** in Settings → Macros).
 - **Currency:** Exalted Orb, Chaos Orb, Divine Orb, or **Auto** (the default): divines from one divine up, exalted orbs below. On the Runeshape Combinations list, Auto shows each reward in the currency it trades in most on poe.ninja's exchange.
 - **Hide the prices when clicking in game** (on by default), in every window: turn it off to keep them up while you move items. Scalpel takes this setting when it starts, so restart Scalpel after changing it.
+- **Reset places:** puts the boxes you dragged back where they were.
 - **Stash and inventory:** hide stacks worth less than a number of exalted orbs, price the inventory too, show the totals, mark items without a price.
 - **Runeshape Combinations:** show the price of one item, highlight the most valuable reward.
 - **Last reading** (developer mode only): what the last run found and matched, and the window as the plugin captured it, with **Copy** and **Save** to attach it to a bug report. With HDR and similar settings the capture can look unlike a screenshot.

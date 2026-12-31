@@ -4,6 +4,7 @@ import { type BoxSpec, captionOf, drawBox, type Icons, money } from '../core/box
 import { COLOR, esc, FONT, type Measure, plate, svg } from '../core/draw'
 import type { Box } from '../core/image'
 import { type Currency, formatValue, type PriceBook } from '../core/prices'
+import { placeAt, type Spots } from '../core/spot'
 import type { StashItem, Summary } from './analyze'
 import { gridRect } from './inventory'
 
@@ -41,6 +42,8 @@ export interface RenderOptions {
   caption: string
   /** Right edge of the stash panel in frame px: the summary goes beside it. */
   panelRight: number
+  /** Where the summary was dragged to. */
+  spots?: Spots
 }
 
 /** The items of one open panel. */
@@ -146,5 +149,5 @@ function renderSummary(sections: Section[], width: number, height: number, measu
     if (sections.some((s) => s.panel === 'inventory')) y = Math.max(0, Math.min(y, grid.y - away - h))
     return { x, y }
   }
-  return drawBox(spec, place, { size, measure, icons: opt.icons ?? {} })
+  return drawBox(spec, placeAt(opt.spots?.[sections[0].panel], { width, height }, place), { size, measure, icons: opt.icons ?? {} })
 }
