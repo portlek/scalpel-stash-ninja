@@ -3,8 +3,9 @@
 
 import { type IconFile, isUnique } from '../core/icons'
 import type { Box, Rgba } from '../core/image'
-import { between, coarse, differences, distance, fromBase64, signature } from '../core/signature'
+import { BESIDE_MARK, between, coarse, differences, distance, fromBase64, signature } from '../core/signature'
 import { slotTint, tinter } from './hdr'
+import { inTiers, tierMarks } from './tier'
 
 export interface IconGroup {
   /** Every item drawn with this icon (usually one; Greater and Perfect
@@ -162,27 +163,35 @@ function match(img: Rgba, box: Box, cell: number, icons: IconGroup[]): Identifie
   for (let dy = -ry; dy <= ry; dy++) {
     for (let dx = -rx; dx <= rx; dx++) sigs.push({ sig: dx || dy ? signature(img, ix + dx, iy + dy, iw, ih) : base, dx, dy })
   }
-  const scored = shortlist
-    .map(({ g }) => {
-      let d = Infinity
-      let at = sigs[0]
-      for (const s of sigs) {
-        const ds = distance(s.sig, g.sig)
-        if (ds < d) {
-          d = ds
-          at = s
+  const score = (mask?: readonly boolean[]) =>
+    shortlist
+      .map(({ g }) => {
+        let d = Infinity
+        let at = sigs[0]
+        for (const s of sigs) {
+          const ds = distance(s.sig, g.sig, mask)
+          if (ds < d) {
+            d = ds
+            at = s
+          }
         }
-      }
-      return { g, d, at }
-    })
-    .sort((a, b) => a.d - b.d)
+        return { g, d, at }
+      })
+      .sort((a, b) => a.d - b.d)
+  let scored = score()
+  let beside: readonly boolean[] | undefined
+  // The HDR limits (see HDR) were measured with the mark's box compared.
+  if (!gain && inTiers(scored[0].g.names) && tierMarks(img, { x: ix + scored[0].at.dx, y: iy + scored[0].at.dy, w: iw, h: ih })) {
+    beside = BESIDE_MARK
+    scored = score(beside)
+  }
   const best = scored[0]
   const second = scored[1]?.d ?? Infinity
   // Against each close runner-up, on the pixels the two icons differ in.
   let apart = Infinity
   for (const other of scored.slice(1)) {
     if (other.d >= best.d * CLEAR.ratio) continue
-    const mask = differences(best.g.sig, other.g.sig, LOOKALIKE.share)
+    const mask = differences(best.g.sig, other.g.sig, LOOKALIKE.share, beside)
     const near = distance(best.at.sig, best.g.sig, mask)
     apart = Math.min(apart, near > 0 ? distance(best.at.sig, other.g.sig, mask) / near : Infinity)
   }

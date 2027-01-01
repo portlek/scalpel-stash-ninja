@@ -166,6 +166,15 @@ export function compared(i: number, j: number): boolean {
   return !(j < SIG * 0.4 && i < SIG * 0.7) && !(j >= SIG * 0.68 && i >= SIG * 0.68)
 }
 
+/** The pixels compared in a cell that shows a tier mark: the dark box the game
+ *  draws behind it covers more of the icon than the corner skipped in every
+ *  cell. */
+export const BESIDE_MARK: readonly boolean[] = Array.from({ length: SIG * SIG }, (_, k) => {
+  const i = k % SIG
+  const j = Math.floor(k / SIG)
+  return compared(i, j) && !(i >= SIG * 0.54 && j >= SIG * 0.54)
+})
+
 /** Weight of colour (hue) differences against brightness differences. Many
  *  exchange items share a shape and differ only in colour (essences, runes),
  *  so colour counts double. */
@@ -223,12 +232,12 @@ export function distance(a: Uint8Array, b: Uint8Array, mask: readonly boolean[] 
   return n ? Math.sqrt(sum / n) : 0
 }
 
-/** The compared pixels where icons `a` and `b` differ most: the top `share`
+/** The pixels of `mask` where icons `a` and `b` differ most: the top `share`
  *  of them. Runes, soul cores and essences of one family share most of their
  *  picture and differ in a small glyph or tint; this is where. */
-export function differences(a: Uint8Array, b: Uint8Array, share: number): boolean[] {
+export function differences(a: Uint8Array, b: Uint8Array, share: number, mask: readonly boolean[] = COMPARED): boolean[] {
   const diffs: number[] = []
-  for (let k = 0; k < SIG * SIG; k++) diffs.push(COMPARED[k] ? pixelDiff(a, b, k) : -1)
+  for (let k = 0; k < SIG * SIG; k++) diffs.push(mask[k] ? pixelDiff(a, b, k) : -1)
   const ranked = diffs.filter((d) => d >= 0).sort((x, y) => y - x)
   const cut = ranked[Math.floor(ranked.length * share)]
   return diffs.map((d) => d > 0 && d >= cut)

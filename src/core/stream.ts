@@ -104,7 +104,9 @@ export async function openStream(): Promise<GameStream | null> {
     const dpr = window.devicePixelRatio || 1
     const cw = Math.min(Math.round(info.gameSize.w * dpr), fw)
     const ch = Math.min(Math.round(info.gameSize.h * dpr), fh)
-    const border = Math.max(0, (fw - cw) / 2)
+    // In whole px: half a one would blur the frame, and with it the thin
+    // strokes of the tier marks and stack sizes.
+    const border = Math.max(0, Math.floor((fw - cw) / 2))
     const k = Math.min(1, MAX_HEIGHT / ch)
     canvas.width = Math.round(cw * k)
     canvas.height = Math.round(ch * k)

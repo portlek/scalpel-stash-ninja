@@ -6,8 +6,12 @@
 
 import type { Box, Rgba } from '../core/image'
 
-/** Pixels at least this bright in every channel can be mark strokes. */
-const INK = 185
+/** Pixels at least this bright in every channel can be mark strokes: the
+ *  brightness is tried from the top, and the most bars found count. At 1080p a
+ *  bar is one px of 219 between two of 120, and a capture that is off by part
+ *  of a px spreads it over two of 170; bars of one mark can be spread
+ *  differently, so that only some of them show at the top brightness. */
+const INKS = [185, 160, 140]
 /** Outline pixels are darker than this in every channel. */
 const OUTLINE = 80
 /** The part of the icon the mark can occupy (fractions of its side, from the top-left). */
@@ -23,7 +27,10 @@ interface Bar {
 /** Bars of the tier mark in the icon area `at`: 2 (Greater), 3 (Perfect) or 0.
  *  `white` is the brightest value `img` holds (Calibration.white). */
 export function tierMarks(img: Rgba, at: Box, white = 255): number {
-  const ink = (INK * white) / 255
+  return Math.max(...INKS.map((ink) => marksAt(img, at, (ink * white) / 255)))
+}
+
+function marksAt(img: Rgba, at: Box, ink: number): number {
   const s = at.w
   const ox = Math.round(at.x + AREA.x0 * s)
   const oy = Math.round(at.y + AREA.y0 * s)
@@ -89,7 +96,7 @@ export function tierMarks(img: Rgba, at: Box, white = 255): number {
     bars.push(b)
   }
 
-  // The mark: bars of one height side by side, a small gap apart.
+  // The mark: bars of one height side by side, a small, even gap apart.
   bars.sort((a, b) => a.x0 - b.x0)
   let bestRun = 0
   for (let i = 0; i < bars.length; i++) {
@@ -99,6 +106,9 @@ export function tierMarks(img: Rgba, at: Box, white = 255): number {
       const b = bars[j]
       const sameRow = Math.abs(b.y0 - bars[i].y0) <= 2 && Math.abs(b.y1 - bars[i].y1) <= 2
       if (!sameRow || b.x0 - prev.x1 > 0.1 * s) break
+      // In px from centre to centre, where a centre can be half a px off.
+      const pitch = (p: Bar, q: Bar) => (q.x0 + q.x1 - p.x0 - p.x1) / 2
+      if (j > i + 1 && Math.abs(pitch(prev, b) - pitch(bars[i], bars[i + 1])) > 1.5) break
       run++
     }
     bestRun = Math.max(bestRun, run)
@@ -108,14 +118,18 @@ export function tierMarks(img: Rgba, at: Box, white = 255): number {
 
 const TIERS = ['Greater ', 'Perfect '] as const
 
+/** The name without its tier. */
+const base = (name: string) => TIERS.reduce((s, t) => (s.startsWith(t) ? s.slice(t.length) : s), name)
+
+/** Whether `names`, which share one icon, are one item in several tiers. */
+export const inTiers = (names: string[]) => new Set(names).size > 1 && new Set(names.map(base)).size === 1
+
 /** Of the items sharing one icon, the one the tier mark names: with
  *  `marks` 2 the Greater one, 3 the Perfect one, 0 the base item. All of
  *  `names` when they are not one item in tiers, or that tier is not among them. */
 export function byTier(names: string[], marks: number): string[] {
-  if (names.length < 2) return names
-  const base = (n: string) => TIERS.reduce((s, t) => (s.startsWith(t) ? s.slice(t.length) : s), n)
+  if (!inTiers(names)) return names
   const b = base(names[0])
-  if (!names.every((n) => base(n) === b) || !names.some((n) => n !== b)) return names
   const want = marks === 2 ? `Greater ${b}` : marks === 3 ? `Perfect ${b}` : b
   return names.includes(want) ? [want] : names
 }
