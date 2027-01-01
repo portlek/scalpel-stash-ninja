@@ -1,7 +1,7 @@
 {
   "manifestVersion": 1,
   "id": "scalpel-stash-ninja",
-  "version": "0.2.3",
+  "version": "0.2.4-beta.1",
   "name": "Stash Ninja",
   "description": "poe.ninja prices on PoE2's stash tabs, inventory, Ritual window, Runeshape Combinations list and Currency Exchange, and the tiers of the Well of Souls, with one hotkey",
   "author": "portlek",
