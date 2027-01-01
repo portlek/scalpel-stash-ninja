@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseCount, parseDigit } from '../../src/core/count'
+import { parseCount } from '../../src/core/count'
 import { between, coarse, distance, FINE, fromBase64, signature, toBase64 } from '../../src/core/signature'
 import { iconFile, stashIcons } from '../../src/data'
 import { type StashItem, summarize } from '../../src/stash/analyze'
@@ -17,12 +17,6 @@ describe('stack sizes', () => {
     expect(parseCount('0')).toBeNull()
   })
 
-  it('parses one digit read on its own', () => {
-    expect(parseDigit('1\n')).toBe(1)
-    expect(parseDigit('O')).toBe(0)
-    expect(parseDigit('')).toBeNull()
-    expect(parseDigit('11')).toBeNull()
-  })
 })
 
 describe('tier marks', () => {
@@ -86,7 +80,6 @@ describe('summary', () => {
     status,
     names: [name],
     count,
-    countBy: 'templates',
     each: total,
     total,
     best: 0,

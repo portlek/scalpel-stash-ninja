@@ -4,7 +4,7 @@ import type { Rgba } from '../core/image'
 import { curveOf, type Shift } from '../core/shift'
 import type { Ui } from '../core/spot'
 import { applyCurve, type Curve, undoGain } from '../core/tone'
-import { asDrawn, calibrate, type Calibration, recognised, TRUSTED, trueColours } from './calibrate'
+import { asDrawn, calibrate, type Calibration, type Find, recognised, TRUSTED, trueColours } from './calibrate'
 import { type Cells, findItems, panelRect } from './detect'
 import { iconsThroughGain } from './hdr'
 import { type IconGroup, identify } from './identify'
@@ -22,7 +22,7 @@ export interface Panels extends Omit<Calibration, 'cells'> {
 function inFrame(cal: Calibration, ui: Ui, cells: Partial<Pick<Panels, 'stash' | 'inventory'>>): Panels {
   const { cells: own, ...rest } = cal
   const area = panelRect(cal.img.width, cal.img.height, ui)
-  return { ...rest, ui, stash: cells.stash ?? findItems(cal.img, area, own.navy), inventory: cells.inventory ?? findInventory(cal.img, own.navy, ui) }
+  return { ...rest, ui, stash: cells.stash ?? findItems(cal.img, area, own.navy, undefined, ui), inventory: cells.inventory ?? findInventory(cal.img, own.navy, ui) }
 }
 
 /** With the stash closed, the game world shows in its place, and dark blue
@@ -40,7 +40,7 @@ function byKnown(img: Rgba, icons: IconGroup[], known: Shift, withInventory: boo
   const back = byGain ? undoGain(known.gain) : null
   const curve: Curve = back ? [back, back, back] : curveOf(known as { curve: number[][] })
   const mapped = applyCurve(img, curve)
-  const stash = findItems(mapped, panelRect(img.width, img.height, ui))
+  const stash = findItems(mapped, panelRect(img.width, img.height, ui), undefined, undefined, ui)
   const inventory = withInventory ? findInventory(mapped, undefined, ui) : { ...stash, items: [] }
   const seen = byGain ? iconsThroughGain(icons, known.gain) : icons
   const p = withoutWorld({
@@ -66,12 +66,13 @@ export function findPanels(img: Rgba, icons: IconGroup[], withInventory: boolean
   const area = panelRect(img.width, img.height, ui)
   // A frame that shows the colours as they are needs no shift, known or not.
   const drawn = (cells: Cells) => trueColours(img, cells)
-  const quickly = () => (known && !drawn(findItems(img, area)) ? byKnown(img, icons, known, withInventory, ui) : null)
+  const find: Find = (frame, navy) => findItems(frame, area, navy, undefined, ui)
+  const quickly = () => (known && !drawn(find(img)) ? byKnown(img, icons, known, withInventory, ui) : null)
   const none: Cells = { items: [], cell: 0, navy: { rg: 0, b0: 0, b1: 0, gap: 0 } }
   if (!withInventory) {
     const quick = quickly()
     if (quick) return quick
-    const cal = calibrate(img, icons, area)
+    const cal = calibrate(img, icons, area, find)
     return inFrame(cal, ui, { stash: cal.cells, inventory: none })
   }
   const inventory = findInventory(img, undefined, ui)
@@ -79,7 +80,7 @@ export function findPanels(img: Rgba, icons: IconGroup[], withInventory: boolean
 
   const quick = quickly()
   if (quick) return quick
-  const cal = calibrate(img, icons, area)
+  const cal = calibrate(img, icons, area, find)
   const byStash = inFrame(cal, ui, { stash: cal.cells })
   if (cal.cells.items.length && !cal.note) return byStash
   const score = (p: Panels) => recognised(p.picture, p.stash, p.icons) + recognised(p.picture, p.inventory, p.icons)

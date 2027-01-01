@@ -40,7 +40,7 @@ function panels(img: Rgba): Panels {
 }
 
 const read = (p: Panels, panel: 'stash' | 'inventory') =>
-  analyze(p.img, { boxes: p[panel].items, cell: p[panel].cell }, p.icons, book, async () => '', p.white, digitTemplates(H), p.picture)
+  analyze(p.img, { boxes: p[panel].items, cell: p[panel].cell }, p.icons, book, p.white, digitTemplates(H), p.picture)
 
 const STASH = [
   '108x Orb of Transmutation', '6x Greater Orb of Transmutation', '11x Orb of Alchemy', '8x Vaal Orb', "9x Lesser Jeweller's Orb", "1x Greater Jeweller's Orb",

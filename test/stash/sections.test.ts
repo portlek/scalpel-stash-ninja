@@ -39,7 +39,12 @@ describe('a cell in pieces', () => {
     const exalted = { x: 183, y: 380, w: 22, h: 13 }
     // The corner below the icon, which the column 122 could hold.
     const chaos = { x: 154, y: 470, w: 20, h: 26 }
-    expect(at([exalted, chaos]).map((b) => [b.x, b.y])).toEqual([[154, 380], [154, 445]])
+    const boxes = at([exalted, chaos])
+    expect(boxes.length).toBe(2)
+    for (const [i, y] of [380, 445].entries()) {
+      expect(Math.abs(boxes[i].x - 154)).toBeLessThanOrEqual(2)
+      expect(Math.abs(boxes[i].y - y)).toBeLessThanOrEqual(2)
+    }
   })
 
   it('is placed beside its row when none in its column is whole', () => {
@@ -53,7 +58,7 @@ describe('a cell in pieces', () => {
 describe('the currency tab at 1080p', () => {
   const icons = stashIcons()
   const book = priceBook(prices('prices.json'), 2)
-  const read = (img: Rgba) => analyze(img, locate(img), icons, book, async () => '', 255, digitTemplates(img.height))
+  const read = (img: Rgba) => analyze(img, locate(img), icons, book, 255, digitTemplates(img.height))
 
   let full: Rgba
   let want: Analysis

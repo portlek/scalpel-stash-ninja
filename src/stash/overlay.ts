@@ -5,7 +5,6 @@ import { currencyIcons } from '../core/currency-icons'
 import { canvasMeasure } from '../core/draw'
 import { wireHover } from '../core/hover'
 import type { Box, Rgba } from '../core/image'
-import { DIGIT_PARAMS, LazyOcr, type Ocr } from '../core/ocr'
 import { redraw } from '../core/redraw'
 import type { Ui } from '../core/spot'
 import { digitTemplates } from '../data'
@@ -16,10 +15,6 @@ import { panelRect, stashRight } from './detect'
 import { inventoryRect } from './inventory'
 import type { Panels } from './panels'
 import { renderPending, renderPrices, type Section } from './render'
-
-/** Stack sizes are read with the digit templates; OCR only reads the ones they
- *  are unsure of. */
-const ocr = new LazyOcr(DIGIT_PARAMS, 2)
 
 /** The parts of a frame that are read. */
 export function stashAreas({ width, height }: Rgba, withInventory: boolean, ui: Ui): Box[] {
@@ -35,9 +30,6 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
   const open = (['stash', 'inventory'] as const).filter((p) => panels[p].items.length)
   // The cells come from pixel colours alone: outline them at once while the rest runs.
   s.showSvg(renderPending(open.map((p) => panels[p].items), width, height, 'pricing…'), frame.scale)
-  // Loaded in the background, for the stack sizes the templates are unsure of.
-  void ocr.get().catch(() => undefined)
-  const read: Ocr = (digits) => ocr.get().then((r) => r(digits))
 
   await s.busy('Pricing the items…')
   const { book, about } = await s.prices
@@ -76,7 +68,7 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
         section.summary = summarize(section.items)
         drawing.ask()
       }
-      const a = await analyze(panels.img, { boxes, cell }, panels.icons, book, read, panels.white, digitTemplates(height), panels.picture, { got, breathe: drawing.breathe })
+      const a = await analyze(panels.img, { boxes, cell }, panels.icons, book, panels.white, digitTemplates(height), panels.picture, { got, breathe: drawing.breathe })
       Object.assign(section, { items: a.items, waiting: [], summary: summarize(a.items) })
       log.push(`${section.panel}: ${a.log[0]}`, ...a.log.slice(1))
       if (!s.current()) return null
@@ -86,6 +78,5 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
   }
   if (panels.shift) void s.shift.set(panels.shift).catch(() => undefined)
   draw()
-  const byOcr = sections.flatMap((x) => x.items).filter((i) => i.status !== 'unknown' && i.countBy === 'ocr').length
-  return { log: [about, ...log, `analysis ${ms(performance.now() - start)} (stack sizes by OCR: ${byOcr})`], frame, areas: stashAreas(frame.img, cfg.inventory, panels.ui) }
+  return { log: [about, ...log, `analysis ${ms(performance.now() - start)}`], frame, areas: stashAreas(frame.img, cfg.inventory, panels.ui) }
 }

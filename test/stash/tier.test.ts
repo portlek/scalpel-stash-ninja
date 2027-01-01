@@ -31,7 +31,7 @@ function moved(img: Rgba, by: number): Rgba {
 describe('tier marks at 1047p', () => {
   it.each([0, 0.25, 0.5, 0.75])('are read with the frame off by %f px', async (by) => {
     const img = moved(frame, by)
-    const { items } = await analyze(img, locate(img), icons, book, async () => '', 255, digitTemplates(H))
+    const { items } = await analyze(img, locate(img), icons, book, 255, digitTemplates(H))
     const orbs = items.filter((i) => /Regal|Exalted|Chaos/.test(i.nearest))
     expect(orbs.map((i) => i.names.join(' / '))).toEqual([
       'Chaos Orb',

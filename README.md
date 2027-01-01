@@ -117,6 +117,8 @@ npm run build            # writes dist/plugin.js and dist/manifest.json
 npm run install:scalpel  # build and copy into Scalpel's plugins folder, then restart Scalpel
 npm run icons            # rebuild src/data/icons.json, when a league adds items (Node 23.6+)
 npm run well             # rebuild src/data/well-*.json from Scalpel's mod data and RePoE
+npm run layouts          # rebuild src/data/layouts.json, the slots of the special tabs, from captures
+npm run robust           # score the stash on other resolutions, HDR, brightness, ... (30 s)
 npm run digits           # rebuild src/data/digits.json from the stash screenshots
 ```
 

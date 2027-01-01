@@ -12,6 +12,11 @@
 import type { Box, Rgba } from '../core/image'
 import type { Ui } from '../core/spot'
 import { isItemBg, NAVY, type Navy } from '../core/tone'
+import layoutFile from '../data/layouts.json'
+import { type Cell, fitLayout, type Layout } from './layouts'
+
+/** The special tabs whose slots are known. */
+const LAYOUTS = layoutFile.layouts as Layout[]
 
 /** The stash panel, as fractions of the game height (the UI scales with
  *  height and is anchored to the left edge): x from 0, y from the tab
@@ -326,9 +331,17 @@ function contains(outer: Box, inner: Box): boolean {
   return inner.x >= outer.x - 1 && inner.y >= outer.y - 1 && inner.x + inner.w <= outer.x + outer.w + 1 && inner.y + inner.h <= outer.y + outer.h + 1
 }
 
+/** Whether `g` reaches into a corner of the cell `b`, as item background does.
+ *  In a dark frame the pictures of a special tab's empty slots pass for it,
+ *  too, but end well short of the slot's edges. */
+function inCorner(g: Box, b: Box): boolean {
+  const near = (p: number, q: number) => Math.abs(p - q) <= 2
+  return (near(g.x, b.x) || near(g.x + g.w, b.x + b.w)) && (near(g.y, b.y) || near(g.y + g.h, b.y + b.h))
+}
+
 export interface Cells {
   /** Item boxes in frame px, top to bottom, left to right. */
-  items: Box[]
+  items: Cell[]
   /** Side of one stash cell in frame px (0 when nothing was found). */
   cell: number
   /** The item background range used. */
@@ -336,20 +349,24 @@ export interface Cells {
 }
 
 /** The items in the stash panel of `img` (a full game frame), on the item
- *  background range `navy`. */
-export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height), navy: Navy = NAVY): Cells {
-  const all = blobs(img, area, navy)
+ *  background range `navy`. The slots of a tab in `layouts` are known; what
+ *  lies outside of them, or in another tab, is worked out from the picture. */
+export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height), navy: Navy = NAVY, layouts: Layout[] = LAYOUTS, ui: Ui = 'mouse'): Cells {
+  const found = blobs(img, area, navy)
+  const tab = fitLayout(img, found, navy, layouts, ui)
+  const all = tab?.rest ?? found
   // A cell whose navy shows as one piece: a solid-ish square.
   const minSide = Math.max(16, area.h / 40)
   const squares = all.filter((b) => b.w >= minSide && Math.abs(b.w - b.h) <= 3 && b.n >= 0.25 * b.w * b.h && framesIcon(img, b, navy))
   // With no such square (a tab holding one item whose icon splits its navy),
   // the cell size follows from the game height.
-  const size = squares.length ? median(squares.map((b) => b.w)) : Math.round(CELL * img.height)
+  const size = tab?.size ?? (squares.length ? median(squares.map((b) => b.w)) : Math.round(CELL * img.height))
 
   // Whole items: about one cell, or a multiple of it for larger items.
-  const items: Box[] = all
+  const items: Cell[] = all
     .filter((b) => b.w >= 0.85 * size && b.h >= 0.85 * size && b.n >= 0.15 * b.w * b.h)
     .map(({ x, y, w, h }) => ({ x, y, w, h }))
+  if (tab) items.unshift(...tab.cells)
   const singles = items.filter((b) => Math.abs(b.w - size) <= 3 && Math.abs(b.h - size) <= 3)
   const xs = cluster(
     singles.map((b) => b.x),
@@ -464,6 +481,7 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
       cell = { x, y, w: size, h: size }
     }
     if (!cell || items.some((it) => overlap(it, cell) > 0.5)) continue
+    if (tab && !inCorner(g, cell)) continue
     items.push(cell)
     // A cell that showed its place tells where its row or column is, when the
     // other one is known: in a dark frame an empty slot can look like a cell.

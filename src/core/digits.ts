@@ -49,12 +49,17 @@ const RING = 2
 /** Scales tried around the frame's: captures and screenshots of one
  *  resolution draw the digits a few percent apart. */
 const SCALES = [0.92, 0.96, 1, 1.04]
+/** A shape can be wider than its digit, joined to the icon, but hardly
+ *  narrower: a template whose stroke is wider than the shape by more than
+ *  `px` loses `cost` (a 1 lies in a 4). */
+const WIDER = { px: 2, cost: 0.12 }
 /** How far (px) a template is moved around the shape's top-left. */
 const SLACK = 2
 
 /** A template resampled for one scale. */
 interface Sized {
   digit: number
+  scale: number
   w: number
   h: number
   ink: Float32Array
@@ -92,7 +97,7 @@ function resample(t: DigitTemplate, s: number): Sized {
       ringSum += ring[y * w + x]
     }
   }
-  return { digit: t.digit, w, h, ink, ring, inkSum, ringSum }
+  return { digit: t.digit, scale: s, w, h, ink, ring, inkSum, ringSum }
 }
 
 /** The templates of a set, resampled for frames of one height. */
@@ -167,7 +172,7 @@ export class TemplateReader {
       const x1 = Math.max(x0 + SLACK, x0 + rect.w - (t.w - 2 * RING) + SLACK)
       for (let y = y0 - SLACK - 1; y <= y0 + SLACK + 1; y++) {
         for (let x = x0 - SLACK; x <= x1; x++) {
-          const v = agreement(t, x, y)
+          const v = agreement(t, x, y) - (t.w - 2 * RING * t.scale > rect.w + WIDER.px ? WIDER.cost : 0)
           if (v > (best.get(t.digit) ?? 0)) best.set(t.digit, v)
         }
       }

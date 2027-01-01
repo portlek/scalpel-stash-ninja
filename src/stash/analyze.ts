@@ -1,12 +1,12 @@
 /** From a game frame to priced stash items. */
 
-import { readCount, readCountByTemplates } from '../core/count'
+import { readCountByTemplates } from '../core/count'
 import type { TemplateReader } from '../core/digits'
 import type { Box, Rgba } from '../core/image'
-import type { Ocr } from '../core/ocr'
 import type { PriceBook } from '../core/prices'
 import { findItems, panelRect } from './detect'
 import { type IconGroup, identify } from './identify'
+import { bySlot, type Cell, confirmed } from './layouts'
 import { byTier, tierMarks } from './tier'
 
 export type Status =
@@ -26,9 +26,6 @@ export interface StashItem {
   /** The item, or for 'ambiguous' every item the icon can be. */
   names: string[]
   count: number
-  /** How the stack size was read: by the digit templates, or by OCR where
-   *  they were unsure (or not given). */
-  countBy: 'templates' | 'ocr'
   /** Value of one item in the book's base currency (the lowest candidate's
    *  for 'ambiguous'), when priced. */
   each: number | null
@@ -49,22 +46,20 @@ export interface Analysis {
 }
 
 /** Items in the stash panel of a full game frame, or in `area` when given. */
-export function locate(img: Rgba, area?: Box): { boxes: Box[]; cell: number } {
+export function locate(img: Rgba, area?: Box): { boxes: Cell[]; cell: number } {
   const { items, cell } = findItems(img, area ?? panelRect(img.width, img.height))
   return { boxes: items, cell }
 }
 
 export async function analyze(
   img: Rgba,
-  located: { boxes: Box[]; cell: number },
+  located: { boxes: Cell[]; cell: number },
   icons: IconGroup[],
   book: PriceBook,
-  read: Ocr,
   /** The brightest value `img` holds (Calibration.white). */
-  white = 255,
-  /** Digit templates for `img`'s height: stack sizes are read with them,
-   *  and with `read` only where they are unsure. Without them, with `read`. */
-  templates?: TemplateReader,
+  white: number,
+  /** Digit templates for `img`'s height, which stack sizes are read with. */
+  templates: TemplateReader,
   /** The frame to compare with `icons` (Calibration.picture). */
   picture: Rgba = img,
   /** Told of each item as soon as it is read, and asked for a break after each. */
@@ -72,26 +67,28 @@ export async function analyze(
 ): Promise<Analysis> {
   const { boxes, cell } = located
   const log: string[] = [`${boxes.length} items, cell ${cell} px`]
-  const readItem = async (box: Box): Promise<StashItem> => {
+  // Each box is compared with the icons once (see identify): this costs nothing.
+  const slots = confirmed(boxes.map((box) => ({ holds: box.holds, id: identify(picture, box, cell, icons) })))
+  if (slots) log.push('a tab whose slots are known')
+  const readItem = async (box: Cell): Promise<StashItem> => {
     const id = identify(picture, box, cell, icons)
+    const expected = slots && box.holds ? bySlot(id, box.holds) : null
+    const group = expected ?? id.group
     const base = { box, best: id.best, second: id.second, apart: id.apart, nearest: id.nearest.names.join(' / ') }
-    if (!id.group) return { ...base, status: 'unknown', names: [], count: 1, countBy: 'templates', each: null, total: null }
-    const byTemplates = templates && readCountByTemplates(img, box, templates, white)
-    const countBy = byTemplates?.sure ? 'templates' : 'ocr'
-    const count = byTemplates?.sure ? byTemplates.count : await readCount(img, box, read, white, byTemplates?.found)
+    if (!group) return { ...base, status: 'unknown', names: [], count: 1, each: null, total: null }
+    const { count } = readCountByTemplates(img, box, templates, white)
     // Greater and Perfect currency share the base icon: the tier mark tells them apart.
-    const names = byTier(id.group.names, id.group.names.length > 1 ? tierMarks(img, id.at, white) : 0)
+    const names = byTier(group.names, group.names.length > 1 ? tierMarks(img, id.at, white) : 0)
     const values = names.map((n) => book.value(n)).filter((v): v is number => v !== null)
-    if (!values.length) return { ...base, status: 'unpriced', names, count, countBy, each: null, total: null }
+    if (!values.length) return { ...base, status: 'unpriced', names, count, each: null, total: null }
     const each = Math.min(...values)
-    return { ...base, status: names.length > 1 ? 'ambiguous' : 'priced', names, count, countBy, each, total: each * count }
+    return { ...base, status: names.length > 1 ? 'ambiguous' : 'priced', names, count, each, total: each * count }
   }
   const work: Promise<StashItem>[] = []
   for (const box of boxes) {
     const item = readItem(box)
     work.push(item)
     if (!progress) continue
-    // Not waited for: one that needs OCR would hold up the others.
     item.then(progress.got).catch(() => undefined)
     await progress.breathe()
   }
@@ -100,7 +97,7 @@ export async function analyze(
     const at = `${it.box.x},${it.box.y}`
     const score = `d ${it.best.toFixed(1)}/${it.second.toFixed(1)} apart ${it.apart.toFixed(2)}`
     if (it.status === 'unknown') log.push(`${at} unknown (${score}, nearest ${it.nearest})`)
-    else log.push(`${at} ${it.count}x${it.countBy === 'ocr' && templates ? ' (OCR)' : ''} ${it.names.join(' / ')} ${it.status} ${it.each?.toFixed(3) ?? '-'} ${book.base} (${score})`)
+    else log.push(`${at} ${it.count}x ${it.names.join(' / ')} ${it.status} ${it.each?.toFixed(3) ?? '-'} ${book.base} (${score})`)
   }
   return { items, cell, log }
 }

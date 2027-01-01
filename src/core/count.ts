@@ -1,13 +1,15 @@
 /**
  * Reads the stack size PoE prints in the top-left corner of an item's cell:
  * thick white digits with a dark outline, drawn over the icon. Bright parts
- * of the icon are told apart from digits by that outline, size and position;
- * only the digit shapes are handed to the OCR engine, as black on white.
+ * of the icon are told apart from digits by that outline, size and position,
+ * and the digits from each other by templates of the game's own (digits.ts).
+ * An OCR engine only labels the digits those templates are made from
+ * (scripts/build-digits.ts): on small digits it is wrong more often than they
+ * are, 551 for 851.
  */
 
 import type { TemplateReader } from './digits'
 import type { Box, Rgba } from './image'
-import type { Ocr } from './ocr'
 
 /** The part of a cell the stack size can occupy (fractions of the cell). */
 const AREA = { w: 0.85, h: 0.45 }
@@ -41,7 +43,7 @@ export interface Glyphs {
 
 /** White blobs in the corner of `box` that look like digits, left to right.
  *  `weak`: grow strokes into dimmer pixels too (see INK_WEAK). `white`: the
- *  frame's brightest value (see readCount); the brightness thresholds scale
+ *  frame's brightest value (see readCountByTemplates); the brightness thresholds scale
  *  with it. */
 export function findGlyphs(img: Rgba, box: Box, weak = false, white = 255): Glyphs {
   const ink = (INK * white) / 255
@@ -116,7 +118,7 @@ export function findGlyphs(img: Rgba, box: Box, weak = false, white = 255): Glyp
     const w = g.x1 - g.x0 + 1
     // Digit height is about a quarter of the cell; the outline surrounds it.
     if (h < 0.15 * box.h || h > 0.36 * box.h || w > 0.3 * box.w) continue
-    if (g.y0 > 0.14 * box.h) continue
+    if (g.y0 > 0.2 * box.h) continue
     if (edge === 0 || dark / edge < 0.3) continue
     if (strong < STRONG_SHARE * g.pixels.length) continue
     glyphs.push(g)
@@ -192,7 +194,7 @@ export function parseCount(text: string): number | null {
   return n > 0 && n < 100000 ? n : null
 }
 
-/** The digit shapes of `box` (`white` as in readCount): of the two passes
+/** The digit shapes of `box` (`white` as in findGlyphs): of the two passes
  *  (bright pixels only, and dimmer ones joined to them), the one that finds
  *  more shapes. A digit that falls apart at the bright pixels alone is lost
  *  or too small; on a tie the bright pass is kept, where a digit cannot take
@@ -203,65 +205,56 @@ export function digitShapes(img: Rgba, box: Box, white = 255): Glyphs {
   return weak.glyphs.length > strong.glyphs.length ? weak : strong
 }
 
-/** Parses OCR output of one digit shape: the digit, or null. */
-export function parseDigit(text: string): number | null {
-  const t = text.replace(/[oO]/g, '0').replace(/[lI|]/g, '1').replace(/\s/g, '')
-  return /^\d$/.test(t) ? Number(t) : null
-}
-
-/** Stack size of the item in `box`: 1 when the cell shows no number. Each
- *  digit is its own shape, so a reading with as many digits as shapes is
- *  trusted; otherwise the next margin is tried, then each digit on its own
- *  (tesseract reads some repeated digits, "11", as one). `white` is the
- *  brightest value `img` can hold: below 255 in an HDR frame mapped back from
- *  its clipping (see Calibration.white), where the white digits come out as
- *  dim as that and their anti-aliased edges dimmer still. */
-export async function readCount(img: Rgba, box: Box, read: Ocr, white = 255, found: Glyphs = digitShapes(img, box, white)): Promise<number> {
-  if (!found.glyphs.length) return 1
-  let fallback: number | null = null
-  for (const margin of MARGINS) {
-    const digits = digitImage(img, box, margin, found)!
-    const n = parseCount(await read(digits))
-    if (n !== null && String(n).length === digits.digits) return n
-    fallback ??= n
-  }
-  if (found.glyphs.length > 1) {
-    let text = ''
-    for (const g of found.glyphs) {
-      let digit: number | null = null
-      for (const margin of MARGINS) {
-        const n = parseDigit(await read(digitImage(img, box, margin, { glyphs: [g], cw: found.cw })!))
-        if (n !== null) {
-          digit = n
-          break
-        }
-      }
-      if (digit === null) {
-        text = ''
-        break
-      }
-      text += digit
-    }
-    if (text) return Number(text)
-  }
-  return fallback ?? 1
-}
-
 /** A digit told apart by templates is trusted from this score, this far
  *  ahead of the runner-up. */
 export const SURE = { score: 0.7, margin: 0.04 }
-/** A shape after the first digit that matches no template better than this is
- *  a piece of the icon (the rim of a rune, as white and outlined as a digit in
- *  HDR) and ends the number. On the captures and screenshots in testdata/,
+/** A shape that matches no template better than this is a piece of the icon
+ *  (the rim of a rune, as white and outlined as a digit in HDR) and ends the
+ *  number, or is none when it comes first. On the captures and screenshots in testdata/,
  *  such pieces score up to 0.58 and later digits from 0.62. */
 const NOT_A_DIGIT = 0.6
 
+/** How bright the strokes are taken to be, as shares of the frame's white. A
+ *  digit at 1080p has strokes one or two px wide: in a capture that is off by
+ *  part of a px, or scaled by a px or two, no px of them is as bright as they
+ *  are drawn. */
+const LEVELS = [1, 0.86, 0.74, 0.63]
+/** A digit's score above this speaks for a reading, below it against it. On
+ *  three frames 1047 px tall, blurred by half a px, digits score 0.66 and more;
+ *  the edges of icons taken for digits in HDR captures up to 0.62. */
+const EVIDENCE = 0.64
+
+interface Reading {
+  count: number
+  sure: boolean
+  found: Glyphs
+  /** How much speaks for it: of two readings, the one with more digits that
+   *  each look like one. */
+  evidence: number
+}
+
 /** Stack size of the item in `box`, its digit shapes told apart by digit
- *  templates instead of an OCR engine: 1 when the cell shows no number.
- *  `found` are the shapes taken for digits, to read again where not `sure`. */
+ *  templates instead of an OCR engine: 1 when the cell shows no number. The
+ *  shapes are looked for at several brightnesses, and the reading that looks
+ *  the most like a number counts. `found` are the shapes taken for digits. */
 export function readCountByTemplates(img: Rgba, box: Box, reader: TemplateReader, white = 255): { count: number; sure: boolean; found: Glyphs } {
-  const found = digitShapes(img, box, white)
-  if (!found.glyphs.length) return { count: 1, sure: true, found }
+  let best: Reading | null = null
+  for (const level of LEVELS) {
+    const ink = white * level
+    for (const weak of [false, true]) {
+      const found = findGlyphs(img, box, weak, ink)
+      // A clear reading can only be bettered by one with more digits.
+      if (best?.sure && found.glyphs.length <= best.found.glyphs.length) continue
+      const r = readShapes(img, box, reader, found, ink)
+      if (r && (!best || r.evidence > best.evidence + 1e-6)) best = r
+    }
+  }
+  return best ?? { count: 1, sure: true, found: { glyphs: [], cw: 1 } }
+}
+
+/** The number the shapes in `found` are, or null when there are none. */
+function readShapes(img: Rgba, box: Box, reader: TemplateReader, found: Glyphs, white: number): Reading | null {
+  if (!found.glyphs.length) return null
   // A shape joined to the icon can reach under a neighbouring digit, which
   // is a shape of its own: each shape spans only what no narrower shape over
   // it does, and the digits are read in that order.
@@ -277,15 +270,21 @@ export function readCountByTemplates(img: Rgba, box: Box, reader: TemplateReader
   })
   let text = ''
   let sure = true
+  let evidence = 0
   const digits: Glyph[] = []
+  let end = -Infinity
   for (const { g, x0, x1 } of spans.filter((s) => s.x1 - s.x0 >= 2).sort((a, b) => a.x0 - b.x0)) {
+    // A piece of the digit before it.
+    if (x0 < end - 1) continue
     const c = reader.classify(img, { x: box.x + x0, y: box.y + g.y0, w: x1 - x0 + 1, h: g.y1 - g.y0 + 1 }, white)
-    if (text && c.score < NOT_A_DIGIT) break
+    if (c.score < NOT_A_DIGIT) break
+    end = x1
     digits.push(g)
     text += c.digit
+    evidence += c.score - EVIDENCE
     if (c.score < SURE.score || c.score - c.second < SURE.margin) sure = false
   }
   const count = Number(text)
   const kept = { glyphs: digits, cw: found.cw }
-  return count ? { count, sure, found: kept } : { count: 1, sure: false, found: kept }
+  return count ? { count, sure, found: kept, evidence } : null
 }

@@ -52,7 +52,7 @@ function withExtraCells(img: Rgba, gap: number): Rgba {
 }
 
 const read = (p: Panels, panel: 'stash' | 'inventory') =>
-  analyze(p.img, { boxes: p[panel].items, cell: p[panel].cell }, p.icons, book, async () => '', p.white, templates, p.picture)
+  analyze(p.img, { boxes: p[panel].items, cell: p[panel].cell }, p.icons, book, p.white, templates, p.picture)
 
 const names = (a: Analysis) => a.items.map((i) => (i.status === 'unknown' ? '?' : `${i.count}x ${i.names.join(' / ')}`))
 

@@ -89,6 +89,8 @@ export interface Identified {
   nearest: IconGroup
   /** Where the icon was found: its area in frame px. */
   at: Box
+  /** The icons nearest to it, nearest first. */
+  ranked: { g: IconGroup; d: number }[]
 }
 
 /** `apart`: how many times closer the cell is to the best icon than to its
@@ -145,7 +147,7 @@ function match(img: Rgba, box: Box, cell: number, icons: IconGroup[]): Identifie
   const ix = Math.round(box.x + (box.w - iw) / 2)
   const iy = Math.round(box.y + (box.h - ih) / 2)
   const candidates = icons.filter((g) => g.w === w && g.h === h)
-  if (!candidates.length) return { group: null, best: Infinity, second: Infinity, apart: 0, nearest: icons[0], at: { x: ix, y: iy, w: iw, h: ih } }
+  if (!candidates.length) return { group: null, best: Infinity, second: Infinity, apart: 0, nearest: icons[0], at: { x: ix, y: iy, w: iw, h: ih }, ranked: [] }
 
   const base = signature(img, ix, iy, iw, ih)
   const gain = candidates[0].gain
@@ -206,7 +208,7 @@ function match(img: Rgba, box: Box, cell: number, icons: IconGroup[]): Identifie
   const at = { x: ix + best.at.dx, y: iy + best.at.dy, w: iw, h: ih }
   if (gain) {
     const rivals = scored.slice(1).map(({ g }) => ({ g, t: between(best.at.sig, best.g.sig, g.sig) }))
-    return { group: acceptedHdr(best.g, best.d, second, rivals), best: best.d, second, apart, nearest: best.g, at }
+    return { group: acceptedHdr(best.g, best.d, second, rivals), best: best.d, second, apart, nearest: best.g, at, ranked: scored }
   }
-  return { group: accepted(best.d, second, apart, best.g.clipped) ? best.g : null, best: best.d, second, apart, nearest: best.g, at }
+  return { group: accepted(best.d, second, apart, best.g.clipped) ? best.g : null, best: best.d, second, apart, nearest: best.g, at, ranked: scored }
 }

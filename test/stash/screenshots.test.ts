@@ -1,16 +1,15 @@
 /**
  * End-to-end check on saved stash screenshots (PoE2, 2560x1440; a regular tab,
  * the essence tab and pages of the runes tab): finding the
- * items, recognising their icons, reading stack sizes with tesseract, and
+ * items, recognising their icons, reading stack sizes, and
  * pricing them from a saved poe.ninja snapshot (Runes of Aldur).
  * Writes each screenshot with the labels drawn on it, and a log, to test-output/.
  */
 import { mkdirSync, writeFileSync } from 'node:fs'
 import sharp from 'sharp'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { roughMeasure } from '../../src/core/draw'
 import type { Box, Rgba } from '../../src/core/image'
-import { DIGIT_PARAMS, type Ocr } from '../../src/core/ocr'
 import { priceBook } from '../../src/core/prices'
 import { digitTemplates, stashIcons } from '../../src/data'
 import { analyze, type Analysis, locate, summarize } from '../../src/stash/analyze'
@@ -19,29 +18,19 @@ import { calibrate } from '../../src/stash/calibrate'
 import { stashRight } from '../../src/stash/detect'
 import { HOVER } from '../../src/core/hover'
 import { renderPrices } from '../../src/stash/render'
-import { asSharp, nodeOcr, prices, stashFrame as load, svgInput } from '../support'
+import { asSharp, prices, stashFrame as load, svgInput } from '../support'
 
 const icons = stashIcons()
 const book = priceBook(prices('prices.json'), 2)
-/** Stack sizes are read by the digit templates, and by tesseract where they
- *  are unsure (as the plugin does). The frames are all 1440 px tall. */
+/** The frames are all 1440 px tall. */
 const templates = digitTemplates(1440)
 
 /** The screenshots are crops of the top-left of a 2560x1440 game window. */
 const FRAME = { width: 2560, height: 1440 }
 
-let read: Ocr
-let stop: () => Promise<unknown>
-
-beforeAll(async () => {
-  ;({ ocr: read, stop } = await nodeOcr(DIGIT_PARAMS))
-}, 120_000)
-
-afterAll(() => stop())
-
 async function run(name: string): Promise<{ img: Rgba; a: Analysis }> {
   const img = await load(name)
-  const a = await analyze(img, locate(img), icons, book, read, 255, templates)
+  const a = await analyze(img, locate(img), icons, book, 255, templates)
   const summary = summarize(a.items)
   const svg = renderPrices([{ panel: 'stash', items: a.items, summary, cell: a.cell }], img.width, img.height, roughMeasure, {
     book,
@@ -372,12 +361,12 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
       const plain = calibrate(img, icons)
       expect(plain.curve).toBeNull()
       expect(plain.img).toBe(img)
-      const base = await analyze(img, { boxes: plain.cells.items, cell: plain.cells.cell }, icons, book, read, 255, templates)
+      const base = await analyze(img, { boxes: plain.cells.items, cell: plain.cells.cell }, icons, book, 255, templates)
       const want = base.items.filter((i) => i.status !== 'unknown')
       for (const [label, shifted, countsOff] of SHIFTS) {
         const cal = calibrate(shifted(img), icons)
         expect(cal.curve).not.toBeNull()
-        const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates, cal.picture)
+        const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, cal.white, templates, cal.picture)
         const got = atSlots(a, want)
         const wanted = described(want)
         expect(got.map(nameOf), label).toEqual(wanted.map(nameOf))
@@ -390,10 +379,10 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
     // The navy (5, 6, 28) showed as about (24, 26, 74): the game's white six
     // times the capture's, in linear light; most of every icon clipped.
     const img = await load('currency-tab-live')
-    const base = await analyze(img, locate(img), icons, book, read, 255, templates)
+    const base = await analyze(img, locate(img), icons, book, 255, templates)
     const want = base.items.filter((i) => i.status !== 'unknown')
     const cal = calibrate(clip(img, 6), icons)
-    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates, cal.picture)
+    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, cal.white, templates, cal.picture)
     const got = atSlots(a, want)
     const wanted = described(want)
     expect(got.map(nameOf)).toEqual(wanted.map(nameOf))
@@ -411,7 +400,7 @@ describe('colours shifted (HDR, brightness, limited RGB range)', () => {
     const img = await load('currency-tab-hdr', 3440)
     const cal = calibrate(img, icons)
     expect(cal.white).toBeLessThan(220)
-    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates, cal.picture)
+    const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, cal.white, templates, cal.picture)
     const named = byPlace(a)
     const want: [string, string][] = [
       ['50,205', '50x Orb of Transmutation'],
@@ -579,7 +568,7 @@ describe('HDR captures of issue #1, tab by tab', () => {
   for (const [name, want] of Object.entries(HDR_TABS)) {
     it(`reads ${name}`, async () => {
       const cal = calibrate(await load(name, 3440), icons)
-      const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, read, cal.white, templates, cal.picture)
+      const a = await analyze(cal.img, { boxes: cal.cells.items, cell: cal.cells.cell }, cal.icons, book, cal.white, templates, cal.picture)
       expect(a.items.length).toBe(want.length)
       const got = want.map(([at, item]) => {
         const [x, y] = at.split(',').map(Number)

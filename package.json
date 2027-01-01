@@ -9,6 +9,8 @@
     "icons": "node scripts/build-icons.ts",
     "well": "node scripts/well/mods.mjs && node scripts/well/uniques.mjs",
     "digits": "vitest run --config vitest.digits.config.ts",
+    "layouts": "vitest run --config vitest.layouts.config.ts",
+    "robust": "vitest run --config vitest.robust.config.ts",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"
   },

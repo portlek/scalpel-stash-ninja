@@ -388,12 +388,16 @@ export function calibrate(
   find: Find = (frame, navy) => findItems(frame, area, navy),
 ): Calibration {
   const plain = find(img)
-  if (trueColours(img, plain)) return asDrawn(img, icons, plain)
+  // In a frame with other colours, a few patches can pass for the default item
+  // background: with none of them an item, the search goes on. (A tab of gear
+  // has none either, and no other colours recognise more in it.)
+  const drawn = trueColours(img, plain)
+  if (drawn && recognised(img, plain, icons)) return asDrawn(img, icons, plain)
   const gains = gainCandidates(img, area)
   const hdr = calibrateHdr(img, icons, gains.filter((g) => g > 1), find)
   if (hdr && hdr.n >= TRUSTED * hdr.cells.items.length) return hdr
   const before = plain.items.length ? recognised(img, plain, icons) : 0
-  const kept = (note: string): Calibration => ({ img, picture: img, cells: plain, curve: null, icons, note: `${note}; recognised ${before}/${plain.items.length} as is`, white: 255 })
+  const kept = (note: string): Calibration => drawn ? asDrawn(img, icons, plain) : ({ img, picture: img, cells: plain, curve: null, icons, note: `${note}; recognised ${before}/${plain.items.length} as is`, white: 255 })
 
   // The cells on the default background, then those of the navy-like shades
   // the panel shows, most common first, then those of a dark frame. Each gives a curve when enough of its
