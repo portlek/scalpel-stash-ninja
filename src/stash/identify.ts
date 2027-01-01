@@ -46,6 +46,13 @@ export const LOOKALIKE = { ratio: 1.15, share: 0.25 }
  *  both the runner-up and, on the pixels they differ in, the nearest
  *  lookalike clearly farther. */
 export const FAR = { distance: 30, ratio: 1.3, apart: 2 }
+/** A match no other icon comes near: the dark box behind a stack size of three
+ *  or four digits covers a good part of the icon, which put a Vaal Orb at 34
+ *  in a window 1047 px tall, its runner-up at 59 (in a screenshot of 256
+ *  colours with the navy restored, so about that far). With the right icon left
+ *  out, the nearest of 427 cells' other icons were at most 1.41 times clearer
+ *  than the next. */
+export const ALONE = { distance: 38, ratio: 1.6, apart: 2 }
 /** A match in a frame that clips its top values (HDR through an 8-bit
  *  capture): what was brighter than the clip is lost, and cells sit about
  *  twice as far from their icons as usual, the right icon still clearly
@@ -92,7 +99,8 @@ export function accepted(best: number, second: number, apart = 0, clipped = fals
   return (
     (best <= CLOSE.distance && ratio >= CLOSE.ratio) ||
     (best <= CLEAR.distance && (ratio >= CLEAR.ratio || apart >= LOOKALIKE.ratio)) ||
-    (best <= FAR.distance && ratio >= FAR.ratio && apart >= FAR.apart)
+    (best <= FAR.distance && ratio >= FAR.ratio && apart >= FAR.apart) ||
+    (best <= ALONE.distance && ratio >= ALONE.ratio && apart >= ALONE.apart)
   )
 }
 

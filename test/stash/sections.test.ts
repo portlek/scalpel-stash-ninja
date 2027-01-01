@@ -10,6 +10,7 @@ import { priceBook } from '../../src/core/prices'
 import { digitTemplates, stashIcons } from '../../src/data'
 import { analyze, type Analysis, locate } from '../../src/stash/analyze'
 import { findItems } from '../../src/stash/detect'
+import { accepted } from '../../src/stash/identify'
 import { asSharp, prices, stashFrame } from '../support'
 
 const SIZE = 51
@@ -69,4 +70,12 @@ describe('the currency tab at 1080p', () => {
     const names = (a: Analysis['items']) => a.map((i) => i.names.join(' / ')).sort()
     expect(names(items)).toEqual(names(want.items))
   }, 30_000)
+})
+
+describe('an icon under a wide stack size', () => {
+  it('is accepted far off only when no other icon comes near', () => {
+    expect(accepted(34.5, 59.4, 2.31)).toBe(true) // that user's 975 Vaal Orbs
+    expect(accepted(31.7, 44.7, 1.54)).toBe(false) // an essence no icon is for
+    expect(accepted(40, 80, 3)).toBe(false)
+  })
 })
