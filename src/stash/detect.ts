@@ -10,30 +10,36 @@
  */
 
 import type { Box, Rgba } from '../core/image'
+import type { Ui } from '../core/spot'
 import { isItemBg, NAVY, type Navy } from '../core/tone'
 
 /** The stash panel, as fractions of the game height (the UI scales with
  *  height and is anchored to the left edge): x from 0, y from the tab
  *  headers to below the largest tab layout. */
 export const PANEL = { x0: 0, x1: 0.64, y0: 0.08, y1: 0.8 }
+/** With a controller the list of tabs is left of the items, and the panel is
+ *  placed from the middle of the window: x from there. */
+const CONTROLLER = { x0: -980 / 1440, x1: -80 / 1440 }
 
 /** Side of a plain stash cell, as a fraction of the game height (69 px at 1440p). */
 export const CELL = 69 / 1440
 
-export function panelRect(width: number, height: number): Box {
-  const x = Math.round(PANEL.x0 * height)
+export function panelRect(width: number, height: number, ui: Ui = 'mouse'): Box {
+  const [from, { x0, x1 }] = ui === 'mouse' ? [0, PANEL] : [width / 2, CONTROLLER]
+  const x = Math.max(0, Math.round(from + x0 * height))
   const y = Math.round(PANEL.y0 * height)
   return {
     x,
     y,
-    w: Math.min(width, Math.round(PANEL.x1 * height)) - x,
+    w: Math.min(width, Math.round(from + x1 * height)) - x,
     h: Math.min(height, Math.round(PANEL.y1 * height)) - y,
   }
 }
 
-/** Right edge of the stash panel itself (the read area reaches a little past it). */
-export function stashRight(width: number, height: number): number {
-  const r = panelRect(width, height)
+/** Right edge of the stash panel itself (with a mouse, the read area reaches a little past it). */
+export function stashRight(width: number, height: number, ui: Ui = 'mouse'): number {
+  const r = panelRect(width, height, ui)
+  if (ui === 'controller') return r.x + r.w
   return Math.min(width, Math.round(r.x + r.w - 0.03 * height))
 }
 

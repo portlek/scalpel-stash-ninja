@@ -1,7 +1,8 @@
 /**
  * The character's inventory: 12 x 5 cells at a fixed place in the bottom right
- * of the window, on the same item background as the stash. A Titan with
- * Colossal Capacity has 20 more, in a block to the left of it.
+ * of the window, or beside its middle when playing with a controller, on the
+ * same item background as the stash. A Titan with Colossal Capacity has 20
+ * more, in a block to the left of it.
  *
  * Both are plain grids, so they are found by the lines between their cells,
  * which also tells whether the inventory is open. With the cells known, the
@@ -9,12 +10,18 @@
  */
 
 import type { Box, Rgba } from '../core/image'
-import { NAVY, type Navy } from '../core/tone'
+import type { Ui } from '../core/spot'
+import { isItemBg, NAVY, type Navy } from '../core/tone'
 import { type Cells, blobs, CELL } from './detect'
 
-/** The grid as fractions of the game height (measured at 1440p): `right` is
- *  its left edge's distance from the window's right edge. */
-const GRID = { cols: 12, rows: 5, right: 864.3 / 1440, top: 787.5 / 1440, pitch: 70.17 / 1440 }
+/** The grid, its place as fractions of the game height (measured at 1440p):
+ *  `x` is its left edge's distance from the window's right edge, or with a
+ *  controller from the window's middle. */
+const SHAPE = { cols: 12, rows: 5 }
+const GRID: Record<Ui, { x: number; top: number; pitch: number }> = {
+  mouse: { x: -864.3 / 1440, top: 787.5 / 1440, pitch: 70.17 / 1440 },
+  controller: { x: 257 / 1440, top: 879 / 1440, pitch: 72 / 1440 },
+}
 /** The shapes the Titan's block of 20 cells can have. */
 const EXTRA = [
   { cols: 4, rows: 5 },
@@ -35,19 +42,31 @@ const EXTRA_LINES = 0.7
 /** The least item background in a filled cell (share of the cell), and how
  *  much of the cell's width and height it spans. */
 const FILLED = { navy: 0.04, span: 0.75 }
+/** An icon lies over the line between two cells when it hides this share of it.
+ *  In the captures of issue #5 a body armour hides 0.32 and more, and icons
+ *  that stay in their own cells up to 0.08. */
+const CROSSED = 0.2
+
+/** The grid's top-left corner, to a fraction of a pixel. */
+function corner(width: number, height: number, ui: Ui): { x: number; y: number } {
+  const { x, top } = GRID[ui]
+  return { x: (ui === 'mouse' ? width : width / 2) + x * height, y: top * height }
+}
 
 /** The inventory's 12 x 5 grid in frame px. */
-export function gridRect(width: number, height: number): Box {
-  const x = Math.round(width - GRID.right * height)
-  const y = Math.round(GRID.top * height)
-  return { x, y, w: Math.min(width - x, Math.round(GRID.cols * GRID.pitch * height)), h: Math.min(height - y, Math.round(GRID.rows * GRID.pitch * height)) }
+export function gridRect(width: number, height: number, ui: Ui = 'mouse'): Box {
+  const at = corner(width, height, ui)
+  const x = Math.round(at.x)
+  const y = Math.round(at.y)
+  const pitch = GRID[ui].pitch * height
+  return { x, y, w: Math.min(width - x, Math.round(SHAPE.cols * pitch)), h: Math.min(height - y, Math.round(SHAPE.rows * pitch)) }
 }
 
 /** The part of the window the inventory's items can be in: the grid, and
  *  around it where a Titan's extra cells can be. */
-export function inventoryRect(width: number, height: number): Box {
-  const g = gridRect(width, height)
-  const pitch = GRID.pitch * height
+export function inventoryRect(width: number, height: number, ui: Ui = 'mouse'): Box {
+  const g = gridRect(width, height, ui)
+  const pitch = GRID[ui].pitch * height
   const x = Math.max(0, Math.round(g.x - AROUND.left * pitch))
   const y = Math.max(0, Math.round(g.y - AROUND.up * pitch))
   return { x, y, w: g.x + g.w - x, h: Math.min(height, Math.round(g.y + g.h + AROUND.down * pitch)) - y }
@@ -113,9 +132,27 @@ function findGrid(img: Rgba, area: Box, from: Box, { cols, rows }: { cols: numbe
   return best
 }
 
+/** How much of the line from (`x`, `y`), `len` px down or across, an icon hides:
+ *  no line stands out there, and no item background is on either side. */
+function hidden(img: Rgba, x: number, y: number, len: number, down: boolean, navy: Navy): number {
+  const px = (along: number, off: number) => {
+    const at = down ? (y + along) * img.width + x + off : (y + off) * img.width + x + along
+    return [img.data[at * 4], img.data[at * 4 + 1], img.data[at * 4 + 2]] as const
+  }
+  const light = (p: readonly number[]) => p[0] + p[1] + p[2]
+  let n = 0
+  for (let i = 0; i < len; i++) {
+    const [a, b] = [px(i, -3), px(i, 3)]
+    if (isItemBg(...a, navy) || isItemBg(...b, navy)) continue
+    if (Math.max(light(px(i, -1)), light(px(i, 0)), light(px(i, 1))) < LINE * Math.max(light(a), light(b))) n++
+  }
+  return n / len
+}
+
 /** The items in `grid`: each cell its background shows in, cells it joins
- *  taken together. */
-function itemsIn(img: Rgba, grid: Grid, pitch: number, cell: number, navy: Navy): Box[] {
+ *  taken together. `lined`: the lines are drawn over the background of larger
+ *  items too, and only their icons join their cells. */
+function itemsIn(img: Rgba, grid: Grid, pitch: number, cell: number, navy: Navy, lined: boolean): Box[] {
   const { cols, rows } = grid
   const area = { x: Math.round(grid.x), y: Math.round(grid.y), w: Math.round(cols * pitch), h: Math.round(rows * pitch) }
   area.w = Math.min(area.w, img.width - area.x)
@@ -123,7 +160,13 @@ function itemsIn(img: Rgba, grid: Grid, pitch: number, cell: number, navy: Navy)
   // Cells joined into items: each points to another of its item, or itself.
   const of = Array.from({ length: cols * rows }, (_, k) => k)
   const root = (k: number): number => (of[k] === k ? k : root(of[k]))
-  const parts = blobs(img, area, navy).filter((b) => b.n >= 6)
+  // A line can be about as navy as the background: looked for in each cell then.
+  const inCell = (_: unknown, k: number): Box => {
+    const x = Math.round(grid.x + (k % cols) * pitch) + 2
+    const y = Math.round(grid.y + Math.floor(k / cols) * pitch) + 2
+    return { x, y, w: Math.min(cell - 2, img.width - x), h: Math.min(cell - 2, img.height - y) }
+  }
+  const parts = (lined ? of.map(inCell) : [area]).flatMap((a) => blobs(img, a, navy)).filter((b) => b.n >= 6)
   // The first and last cell of a stretch, a few pixels over a line forgiven.
   const slack = 0.06 * pitch
   const range = (a: number, len: number, n: number): [number, number] => {
@@ -136,6 +179,20 @@ function itemsIn(img: Rgba, grid: Grid, pitch: number, cell: number, navy: Navy)
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) of[root(r * cols + c)] = root(r0 * cols + c0)
     return { b, at: r0 * cols + c0 }
   })
+  if (lined) {
+    const filled = new Set(placed.map(({ at }) => at))
+    const join = (k: number, next: number, c: number, r: number, down: boolean) => {
+      if (!filled.has(k) || !filled.has(next)) return
+      if (hidden(img, Math.round(grid.x + c * pitch), Math.round(grid.y + r * pitch), cell, down, navy) >= CROSSED) of[root(next)] = root(k)
+    }
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const k = r * cols + c
+        if (c + 1 < cols) join(k, k + 1, c + 1, r, true)
+        if (r + 1 < rows) join(k, k + cols, c, r + 1, false)
+      }
+    }
+  }
   const items = new Map<number, { c0: number; c1: number; r0: number; r1: number; n: number; x0: number; x1: number; y0: number; y1: number }>()
   for (const { b, at } of placed) {
     const k = root(at)
@@ -163,26 +220,40 @@ function itemsIn(img: Rgba, grid: Grid, pitch: number, cell: number, navy: Navy)
   })
 }
 
+/** The 12 x 5 grid where `ui` has it; null when it is not there. */
+function findMain(img: Rgba, ui: Ui) {
+  const rect = gridRect(img.width, img.height, ui)
+  const near = { x: rect.x - DRIFT, y: rect.y - DRIFT, w: 2 * DRIFT, h: 2 * DRIFT }
+  return findGrid(img, inventoryRect(img.width, img.height, ui), near, SHAPE, GRID[ui].pitch * img.height, LINES)
+}
+
+/** Which interface `img` shows. With a controller the inventory is open
+ *  whenever the stash is, so its grid tells; without one, a mouse. */
+export function uiOf(img: Rgba): Ui {
+  const controller = findMain(img, 'controller')
+  return controller && controller.shown > (findMain(img, 'mouse')?.shown ?? 0) ? 'controller' : 'mouse'
+}
+
 /** The items in the inventory of `img` (a full game frame), on the item
  *  background range `navy`; none when the inventory is closed. */
-export function findInventory(img: Rgba, navy: Navy = NAVY): Cells {
-  const cell = Math.round(CELL * img.height)
-  const pitch = GRID.pitch * img.height
-  const rect = gridRect(img.width, img.height)
-  const near = { x: rect.x - DRIFT, y: rect.y - DRIFT, w: 2 * DRIFT, h: 2 * DRIFT }
-  const all = inventoryRect(img.width, img.height)
-  const main = findGrid(img, all, near, GRID, pitch, LINES)
+export function findInventory(img: Rgba, navy: Navy = NAVY, ui: Ui = 'mouse'): Cells {
+  const pitch = GRID[ui].pitch * img.height
+  // The line between two cells is about a pixel wide at 1440p.
+  const cell = ui === 'mouse' ? Math.round(CELL * img.height) : Math.round(pitch - img.height / 1440)
+  const rect = gridRect(img.width, img.height, ui)
+  const all = inventoryRect(img.width, img.height, ui)
+  const main = findMain(img, ui)
   if (!main) return { items: [], cell, navy }
   // The measured place is right to a fraction of a pixel; the lines only
   // confirm it, unless they are somewhere else.
-  const exact = { ...main, x: img.width - GRID.right * img.height, y: GRID.top * img.height }
+  const exact = { ...main, ...corner(img.width, img.height, ui) }
   const grids: Grid[] = [Math.abs(exact.x - main.x) <= 1.5 && Math.abs(exact.y - main.y) <= 1.5 ? exact : main]
   const extra = EXTRA.map((shape) => {
     const from = { x: all.x, y: all.y, w: Math.floor(rect.x - all.x - shape.cols * pitch), h: Math.floor(all.h - shape.rows * pitch) }
     return from.w >= 0 && from.h >= 0 ? findGrid(img, all, from, shape, pitch, EXTRA_LINES) : null
   }).reduce((a, b) => (b && (!a || b.shown > a.shown) ? b : a), null)
   if (extra) grids.push(extra)
-  const items = grids.flatMap((g) => itemsIn(img, g, pitch, cell, navy))
+  const items = grids.flatMap((g) => itemsIn(img, g, pitch, cell, navy, ui === 'controller'))
   items.sort((a, b) => a.y - b.y || a.x - b.x)
   return { items, cell, navy }
 }

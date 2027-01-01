@@ -7,6 +7,7 @@ import { wireHover } from '../core/hover'
 import type { Box, Rgba } from '../core/image'
 import { DIGIT_PARAMS, LazyOcr, type Ocr } from '../core/ocr'
 import { redraw } from '../core/redraw'
+import type { Ui } from '../core/spot'
 import { digitTemplates } from '../data'
 import { ms, type Report, type Session } from '../session'
 import { moveBox } from '../settings'
@@ -21,10 +22,10 @@ import { renderPending, renderPrices, type Section } from './render'
 const ocr = new LazyOcr(DIGIT_PARAMS, 2)
 
 /** The parts of a frame that are read. */
-export function stashAreas({ width, height }: Rgba, withInventory: boolean): Box[] {
-  const r = panelRect(width, height)
-  const stash = { x: 0, y: 0, w: stashRight(width, height), h: r.y + r.h }
-  return withInventory ? [stash, inventoryRect(width, height)] : [stash]
+export function stashAreas({ width, height }: Rgba, withInventory: boolean, ui: Ui): Box[] {
+  const r = panelRect(width, height, ui)
+  const stash = { x: r.x, y: 0, w: stashRight(width, height, ui) - r.x, h: r.y + r.h }
+  return withInventory ? [stash, inventoryRect(width, height, ui)] : [stash]
 }
 
 export async function priceStash(s: Session, frame: Frame, panels: Panels): Promise<Report | null> {
@@ -41,7 +42,7 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
   await s.busy('Pricing the items…')
   const { book, about } = await s.prices
   const start = performance.now()
-  const log: string[] = panels.note ? [panels.note] : []
+  const log: string[] = [...(panels.ui === 'controller' ? ['controller interface'] : []), ...(panels.note ? [panels.note] : [])]
   const sections: Section[] = open.map((panel) => ({ panel, items: [], waiting: panels[panel].items, summary: summarize([]), cell: panels[panel].cell }))
   const measure = canvasMeasure()
   const opt = {
@@ -52,7 +53,8 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
     showSummary: cfg.showSummary,
     icons: currencyIcons(s.ctx.getPoeVersion()),
     caption: s.ctx.getLeague(),
-    panelRight: stashRight(width, height),
+    panelRight: stashRight(width, height, panels.ui),
+    ui: panels.ui,
   }
   const draw = () => {
     if (!s.current()) return
@@ -85,5 +87,5 @@ export async function priceStash(s: Session, frame: Frame, panels: Panels): Prom
   if (panels.shift) void s.shift.set(panels.shift).catch(() => undefined)
   draw()
   const byOcr = sections.flatMap((x) => x.items).filter((i) => i.status !== 'unknown' && i.countBy === 'ocr').length
-  return { log: [about, ...log, `analysis ${ms(performance.now() - start)} (stack sizes by OCR: ${byOcr})`], frame, areas: stashAreas(frame.img, cfg.inventory) }
+  return { log: [about, ...log, `analysis ${ms(performance.now() - start)} (stack sizes by OCR: ${byOcr})`], frame, areas: stashAreas(frame.img, cfg.inventory, panels.ui) }
 }

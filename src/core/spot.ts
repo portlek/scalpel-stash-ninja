@@ -38,11 +38,22 @@ interface Size {
   height: number
 }
 
+/** The game's two interfaces. With a mouse its panels are at the window's edges,
+ *  with a controller they are beside the middle of the window. */
+export type Ui = 'mouse' | 'controller'
+
 /** The stash's and the inventory's width as a fraction of the height, measured at 1440p. */
 const PANEL = 887 / 1440
+/** With a controller: how far the stash's right edge is left of the window's
+ *  middle, and the inventory's left edge right of it. */
+const CONTROLLER = { stash: 80 / 1440, inventory: 232 / 1440 }
 
-export const stashEdge = (f: Size): Home => ({ edge: 'after', x: PANEL * f.height, side: 'left' })
-export const inventoryEdge = (f: Size): Home => ({ edge: 'inventory', x: f.width - PANEL * f.height, side: 'right' })
+export const stashEdge = (f: Size, ui: Ui = 'mouse'): Home => ({ edge: 'after', x: ui === 'mouse' ? PANEL * f.height : f.width / 2 - CONTROLLER.stash * f.height, side: 'left' })
+export const inventoryEdge = (f: Size, ui: Ui = 'mouse'): Home => ({
+  edge: 'inventory',
+  x: ui === 'mouse' ? f.width - PANEL * f.height : f.width / 2 + CONTROLLER.inventory * f.height,
+  side: 'right',
+})
 export const windowEdges = (f: Size): Home[] => [
   { edge: 'left', x: 0, side: 'left' },
   { edge: 'right', x: f.width, side: 'right' },
