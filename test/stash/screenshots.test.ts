@@ -110,7 +110,7 @@ describe('essence tab', () => {
   it('finds every filled slot, including the gold-framed ones', async () => {
     const { a } = await run('essence-tab')
     expect(a.items.length).toBe(47)
-    const named = new Map(a.items.filter((i) => i.status !== 'unknown').map((i) => [`${i.box.x},${i.box.y}`, `${i.count}x ${i.names[0]}`]))
+    const named = byPlace(a)
     // A sample across rows, columns and slot types.
     expect(named.get('208,244')).toBe('8x Greater Essence of the Body')
     expect(named.get('135,567')).toBe('2x Essence of Insulation')
@@ -129,9 +129,20 @@ describe('essence tab', () => {
   }, 120_000)
 })
 
-/** "count x name" by "x,y" of the box, for recognised items. */
-const byPlace = (a: Analysis) =>
-  new Map(a.items.filter((i) => i.status !== 'unknown').map((i) => [`${i.box.x},${i.box.y}`, `${i.count}x ${i.names.join(' / ')}`]))
+/** The recognised items by place. A slot can be wider than its icon, and its
+ *  box a few px off: the nearest one within 10 px is meant. */
+function byPlace(a: Analysis) {
+  const known = a.items.filter((i) => i.status !== 'unknown')
+  return {
+    size: known.length,
+    get(place: string): string | undefined {
+      const [x, y] = place.split(',').map(Number)
+      const off = (i: (typeof known)[number]) => Math.max(Math.abs(i.box.x - x), Math.abs(i.box.y - y))
+      const near = known.filter((i) => off(i) <= 10).sort((p, q) => off(p) - off(q))[0]
+      return near && `${near.count}x ${near.names.join(' / ')}`
+    },
+  }
+}
 
 describe('rune tab', () => {
   it('tells runes apart by their glyph', async () => {

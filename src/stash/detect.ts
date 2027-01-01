@@ -271,20 +271,36 @@ function pitch(lattice: number[], min: number, fallback: number): number {
   return best < 2.2 * min ? best : fallback
 }
 
-/** Lattice start that holds the span [a, a + len] in a cell of `size`, trying
- *  known lattice values first, then values up to two pitches away from them.
- *  Some special-tab slots (the gold-framed ones) are a little larger than the
- *  plain cells, so the span may reach somewhat past the cell. */
-function snap(a: number, len: number, lattice: number[], step: number, size: number): number | null {
-  const fits = (c: number) => c <= a + 4 && a + len <= c + size * 1.12 + 4
-  for (const c of lattice) if (fits(c)) return c
-  for (let k = 1; k <= 2; k++) {
-    for (const c of lattice) {
-      if (fits(c - k * step)) return c - k * step
-      if (fits(c + k * step)) return c + k * step
+/** Where a cell of `size` holding the span [a, a + len] can start along one
+ *  axis, and how little speaks for each place. */
+type Starts = { at: number; cost: number }[]
+
+/**
+ * A span about as long as a cell shows where the cell is; a lattice value
+ * next to it is that place measured better. A shorter one is held by lattice
+ * values, and by places up to two pitches away from them. Some special-tab
+ * slots (the gold-framed ones) are a little larger than the plain cells, so
+ * the span may reach somewhat past the cell.
+ *
+ * The sections of a special tab have their own rows and columns, and those of
+ * several can hold a short span: `away` says how far the nearest cell on a
+ * lattice value is, and the nearer, the likelier. `step` is the pitch there.
+ */
+function starts(a: number, len: number, lattice: number[], size: number, away: (c: number) => number, step: (c: number) => number): Starts {
+  const out: Starts = []
+  if (len >= size - 3) {
+    for (const at of lattice) if (at <= a + 3 && a + len <= at + size + 3) out.push({ at, cost: Math.abs(at + size / 2 - a - len / 2) })
+    return out.length ? out : [{ at: Math.round(a + len / 2 - size / 2), cost: 0 }]
+  }
+  for (const c of lattice) {
+    for (let k = -2; k <= 2; k++) {
+      const pitch = k ? step(c) : 0
+      const at = c + k * pitch
+      if (at > a + 4 || a + len > at + size * 1.12 + 4) continue
+      out.push({ at, cost: away(c) + Math.abs(k) * pitch + Math.max(0, at - a) + Math.max(0, a + len - at - size) })
     }
   }
-  return null
+  return out
 }
 
 /** The grid row (its lattice start) whose span holds `center`, of the rows
@@ -405,10 +421,30 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
   groups.sort((a, b) => b.w * b.h - a.w * a.h)
   for (const g of groups) {
     if (items.some((it) => contains(it, g))) continue
-    const cx = snap(g.x, g.w, xs, stepX, size)
-    const cy = snap(g.y, g.h, ys, stepY, size)
+    const inColumn = (c: number) => singles.filter((s) => Math.abs(s.x - c) <= 3)
+    const inLine = (c: number) => singles.filter((s) => Math.abs(s.y - c) <= 3)
+    const columns = starts(
+      g.x, g.w, xs, size,
+      (c) => Math.min(...inColumn(c).map((s) => Math.abs(s.y - g.y))),
+      (c) => pitch([c, ...inColumn(c).flatMap((s) => inLine(s.y)).map((s) => s.x)].sort((a, b) => a - b), size * 0.95, stepX),
+    )
+    const lines = starts(
+      g.y, g.h, ys, size,
+      (c) => Math.min(...inLine(c).map((s) => Math.abs(s.x - g.x))),
+      (c) => pitch([c, ...inLine(c).flatMap((s) => inColumn(s.x)).map((s) => s.y)].sort((a, b) => a - b), size * 0.95, stepY),
+    )
+    // The likeliest place that is not partly another item's.
+    let spot: { x: number; y: number; cost: number } | null = null
+    for (const { at: x, cost: cx } of columns) {
+      for (const { at: y, cost: cy } of lines) {
+        if (spot && cx + cy >= spot.cost) continue
+        const over = Math.max(0, ...items.map((it) => overlap(it, { x, y, w: size, h: size })))
+        if (over <= 0.1 || over > 0.5) spot = { x, y, cost: cx + cy }
+      }
+    }
     let cell: Box | null = null
-    if (cx !== null && cy !== null) {
+    if (spot) {
+      const { x: cx, y: cy } = spot
       // A group spanning a whole cell's height shows where the cell is: a
       // row extrapolated with another tab section's pitch can be several
       // pixels off it, and a box reaching above the cell puts its stack size
@@ -427,7 +463,17 @@ export function findItems(img: Rgba, area: Box = panelRect(img.width, img.height
       const y = g.h >= size - 3 ? g.y : Math.round(g.y + g.h / 2 - size / 2)
       cell = { x, y, w: size, h: size }
     }
-    if (cell && !items.some((it) => overlap(it, cell) > 0.5)) items.push(cell)
+    if (!cell || items.some((it) => overlap(it, cell) > 0.5)) continue
+    items.push(cell)
+    // A cell that showed its place tells where its row or column is, when the
+    // other one is known: in a dark frame an empty slot can look like a cell.
+    if (g.w < size - 3 || g.h < size - 3) continue
+    const column = inColumn(cell.x).length > 0
+    const line = inLine(cell.y).length > 0
+    if (!column && !line) continue
+    singles.push(cell)
+    if (!column) xs.push(cell.x)
+    if (!line) ys.push(cell.y)
   }
 
   // A gold-framed slot's tint can take most of the navy out of the range, and
