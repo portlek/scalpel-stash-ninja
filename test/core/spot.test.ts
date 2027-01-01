@@ -29,6 +29,11 @@ describe('placeAt', () => {
     // The window has no such edge.
     expect(placeAt({ edge: 'before', y: 0 }, homes, frame, place)(400, 300)).toEqual({ x: 1, y: 2 })
   })
+  it('goes level with what the box is about when it is near that', () => {
+    const level = [{ edge: 'after', x: 887, side: 'left', y: 400 } as const]
+    expect(placeAt({ edge: 'after', y: 0.25 }, level, frame, place)(400, 300).y).toBe(400)
+    expect(placeAt({ edge: 'after', y: 0.1 }, level, frame, place)(400, 300).y).toBe(144)
+  })
 })
 
 it('mounts the box on the nearest edge in range with room for it', () => {

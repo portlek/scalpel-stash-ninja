@@ -6,6 +6,7 @@ import { findTiles } from './exchange/tiles'
 import type { Shift } from './core/shift'
 import { findGrid, type Grid } from './ritual/grid'
 import { findList, type List, listPart } from './runes/rows'
+import { type Covered, findBrightSouls, findCovered, findSouls, type Souls } from './souls/find'
 import { recognised } from './stash/calibrate'
 import type { IconGroup } from './stash/identify'
 import { findPanels, type Panels } from './stash/panels'
@@ -16,6 +17,9 @@ export type Found =
    *  item, these panels are what is open. */
   | { window: 'runes'; frame: Frame; part: Rgba; list: List; otherwise: Panels | null }
   | { window: 'exchange'; frame: Frame; tiles: Box[] }
+  | { window: 'souls'; frame: Frame; souls: Souls }
+  /** The Well of Souls with a tooltip over its choices, or else these panels. */
+  | { window: 'covered'; frame: Frame; covered: Covered; otherwise: Panels | null }
   | { window: 'stash'; frame: Frame; panels: Panels }
   /** `note`: why the panels were not found, for the log. */
   | { window: null; frame: Frame; note: string }
@@ -35,6 +39,10 @@ export function look(frame: Frame, icons: IconGroup[], withInventory: boolean, s
   const tiles = findTiles(frame.img)
   if (tiles.length) return { found: { window: 'exchange', frame, tiles }, sure: true }
 
+  // Before the panels: the item in the Well lies on the same navy as those in a stash.
+  const souls = findSouls(frame.img)
+  if (souls) return { found: { window: 'souls', frame, souls }, sure: true }
+
   const panels = findPanels(frame.img, icons, withInventory, shift)
   const items = panels.stash.items.length
   const known = items && recognised(panels.picture, panels.stash, panels.icons)
@@ -47,7 +55,12 @@ export function look(frame: Frame, icons: IconGroup[], withInventory: boolean, s
   const list = findList(part)
   const { rows } = list
   if (rows.length >= SURE_ROWS) return { found: { window: 'runes', frame, part, list, otherwise: null }, sure: true }
+  // After the list: its rows are evenly spaced too, and as white in so bright a picture.
+  const bright = findBrightSouls(frame.img)
+  if (bright) return { found: { window: 'souls', frame, souls: bright }, sure: true }
   const any = items + panels.inventory.items.length > 0
+  const covered = findCovered(frame.img)
+  if (covered) return { found: { window: 'covered', frame, covered, otherwise: any ? panels : null }, sure: false }
   if (rows.length && !known) return { found: { window: 'runes', frame, part, list, otherwise: any ? panels : null }, sure: false }
   if (any) return { found: stash, sure: false }
   return { found: { window: null, frame, note: panels.note }, sure: false }

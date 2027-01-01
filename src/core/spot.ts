@@ -3,7 +3,7 @@
 
 /** The boxes that keep a place of their own: with only the inventory open, the
  *  box starts at another place than beside the stash. */
-export const BOXES = ['stash', 'inventory', 'ritual', 'exchange'] as const
+export const BOXES = ['stash', 'inventory', 'ritual', 'exchange', 'souls'] as const
 export type BoxName = (typeof BOXES)[number]
 
 /** The edges a box can be mounted on: those of the game window, the outer ones
@@ -16,6 +16,8 @@ export interface Home {
   edge: Edge
   x: number
   side: 'left' | 'right'
+  /** The top of the box at which its rows are beside what they are about. */
+  y?: number
 }
 
 /** Where the user dragged a box to, as fractions of the game window's width and
@@ -64,6 +66,12 @@ export function homeNear(homes: readonly Home[], x: number, w: number, frame: Si
   return homes.filter((home) => fits(home, w, frame) && off(home) < range).sort((a, b) => off(a) - off(b))[0] ?? null
 }
 
+/** So near (a fraction of the height) a mounted box goes to where it is level. */
+const LEVEL = 0.04
+
+/** The top of a box that is mounted on `home` at `y`. */
+export const levelOn = (home: Home, y: number, { height }: Size) => (home.y !== undefined && Math.abs(home.y - y) < LEVEL * height ? home.y : y)
+
 /** Where a box is drawn. `on`: the edge it is mounted on. */
 export interface Placed {
   x: number
@@ -86,7 +94,7 @@ export function placeAt(spot: Spot | undefined, homes: readonly Home[], frame: S
     if ('x' in spot) return inside(spot.x * frame.width, y, w, h, frame)
     const home = homes.find((o) => o.edge === spot.edge)
     if (!home) return place(w, h)
-    const at = inside(mountedX(home, w), y, w, h, frame)
+    const at = inside(mountedX(home, w), levelOn(home, y, frame), w, h, frame)
     return fits(home, w, frame) ? { ...at, on: home } : at
   }
 }

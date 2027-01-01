@@ -31,8 +31,8 @@ export function HotkeyCard({ ctx }: { ctx: ScalpelPluginContext }) {
       )}
       <Banner message={error} tone="error" />
       <div style={text}>
-        Press it with a stash tab, your inventory, the Ritual window, the Runeshape Combinations list or the item list of the Currency
-        Exchange open. Again, or Esc, hides the prices. Also in Settings → Macros, as <b>Toggle Stash Ninja</b>.
+        Press it with a stash tab, your inventory, the Ritual window, the Runeshape Combinations list, the item list of the Currency
+        Exchange or the Well of Souls open. Again, or Esc, hides the prices. Also in Settings → Macros, as <b>Toggle Stash Ninja</b>.
       </div>
     </Section>
   )

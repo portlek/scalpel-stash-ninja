@@ -21,6 +21,7 @@ body:
         - Ritual window
         - Runeshape Combinations list
         - Currency Exchange
+        - Well of Souls
         - Another one, or several
     validations:
       required: true

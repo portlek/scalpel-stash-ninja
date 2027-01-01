@@ -73,16 +73,26 @@ export function captionOf(league: string, book: PriceBook): string {
 const NAME = 'Stash Ninja'
 
 /** Dots that say the box can be dragged, around (`x`, `y`). */
-function grip(x: number, y: number, size: number): string {
+export function grip(x: number, y: number, size: number): string {
   const step = size * 0.36
   const dots = [-1, 0, 1].flatMap((c) => [-0.5, 0.5].map((r) => `<circle cx="${(x + c * step).toFixed(1)}" cy="${(y + r * step).toFixed(1)}" r="${(size * 0.09).toFixed(1)}"/>`))
   return `<g fill="${COLOR.dim}">${dots.join('')}</g>`
 }
 
+/** The shape of a part of a box, and the one it has once it is dragged off its edge (hover.ts). */
+export const shaped = (draw: (side?: Home['side']) => string, mounted?: Home['side']) => `d="${draw(mounted)}" ${HOVER.loose}="${draw()}"`
+
+/** The parts of a box, to be dragged as one and mounted on `homes`. */
+export const movable = (parts: string[], homes: readonly Home[]) =>
+  `<g ${HOVER.panel}="${esc(JSON.stringify(homes)).replace(/"/g, '&quot;')}" style="user-select:none">${parts.join('')}</g>`
+
+/** What a box is dragged by. */
+export const handle = ({ x, y, w, h }: Box) =>
+  `<rect ${HOVER.grip}="1" x="${x}" y="${y}" width="${w}" height="${h}" fill="transparent" pointer-events="all" style="cursor:move;touch-action:none"/>`
+
 /** The panel itself, with a band of `head` px at its top for the names. */
 function frame({ x, y, w, h }: Box, head: number, r: number, mounted?: Home['side']): string {
-  // The other shape is for when it is dragged off its edge (hover.ts).
-  const shape = (draw: (side?: Home['side']) => string) => `d="${draw(mounted)}" ${HOVER.loose}="${draw()}"`
+  const shape = (draw: (side?: Home['side']) => string) => shaped(draw, mounted)
   const band = (side?: Home['side']) => {
     const left = side === 'left' ? 0 : r
     const right = side === 'right' ? 0 : r
@@ -219,7 +229,7 @@ export function drawBox(spec: BoxSpec, place: Place, o: BoxOptions): string {
   else {
     out.push(
       grip(left + w - large * 0.5, top + large * 0.52, large),
-      `<rect ${HOVER.grip}="1" x="${x}" y="${y}" width="${total.w}" height="${band}" fill="transparent" pointer-events="all" style="cursor:move;touch-action:none"/>`,
+      handle({ x, y, w: total.w, h: band }),
     )
   }
   top = y + head
@@ -295,7 +305,7 @@ export function drawBox(spec: BoxSpec, place: Place, o: BoxOptions): string {
       top += Math.round(small * 1.55)
     }
   })
-  return `${highlights.join('')}<g ${HOVER.panel}="${esc(JSON.stringify(o.homes ?? [])).replace(/"/g, '&quot;')}" style="user-select:none">${out.join('')}</g>`
+  return highlights.join('') + movable(out, o.homes ?? [])
 
   /** Runs of which the last text is cut to `room` px. */
   function fitted(runs: Run[], room: number): Run[] {

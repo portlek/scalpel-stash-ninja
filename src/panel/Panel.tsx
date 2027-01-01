@@ -116,6 +116,17 @@ function RunesCard({ cfg, set }: CardProps) {
   )
 }
 
+function SoulsCard() {
+  return (
+    <Section title="Well of Souls">
+      <div style={text}>
+        Reveal the choices, point at the item above them and press the hotkey: its tooltip tells which tiers there are. If that covers a
+        choice, move the cursor off the item.
+      </div>
+    </Section>
+  )
+}
+
 function RitualCard({ ctx }: { ctx: ScalpelPluginContext }) {
   return (
     <Section title="Ritual window">
@@ -148,6 +159,7 @@ export function Panel({ ctx, clickDismiss }: { ctx: ScalpelPluginContext; clickD
             <StashCard cfg={cfg} set={set} />
             <RitualCard ctx={ctx} />
             <RunesCard cfg={cfg} set={set} />
+            <SoulsCard />
           </>
         )}
         <LastReading ctx={ctx} />

@@ -15,10 +15,11 @@ import { priceRitual } from './ritual/overlay'
 import { priceRunes } from './runes/overlay'
 import { ms, type Report, type Session } from './session'
 import { loadConfig } from './settings'
+import { priceCovered, priceSouls } from './souls/overlay'
 import { priceStash } from './stash/overlay'
 
 const NOTHING_OPEN = (withInventory: boolean) =>
-  `Stash Ninja: nothing to price on screen. Open a stash tab${withInventory ? ', your inventory' : ''}, the Ritual window, the Runeshape Combinations list or the item list of the Currency Exchange, then press the hotkey.`
+  `Stash Ninja: nothing to price on screen. Open a stash tab${withInventory ? ', your inventory' : ''}, the Ritual window, the Runeshape Combinations list, the item list of the Currency Exchange or the choices of the Well of Souls, then press the hotkey.`
 
 async function getPrices(ctx: ScalpelPluginContext): Promise<Awaited<Session['prices']>> {
   const snap = await getSnapshot(ctx)
@@ -38,6 +39,15 @@ async function price(s: Session, found: Found): Promise<Report | null> {
     }
     case 'exchange':
       return priceExchange(s, found.frame, found.tiles)
+    case 'souls':
+      return priceSouls(s, found.frame, found.souls)
+    case 'covered': {
+      const report = await priceCovered(s, found.frame, found.covered)
+      if (report || !s.current()) return report
+      if (found.otherwise) return priceStash(s, found.frame, found.otherwise)
+      s.warn(NOTHING_OPEN(s.cfg.inventory))
+      return { log: ['no window found: a tooltip, but not of an item in the Well of Souls'], frame: found.frame, areas: [wholeFrame(found.frame.img)] }
+    }
     case 'stash':
       return priceStash(s, found.frame, found.panels)
     case null:

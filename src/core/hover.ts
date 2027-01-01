@@ -4,7 +4,7 @@
 import type { ScalpelPluginContext } from '@scalpelpoe/plugin-sdk'
 import { outline } from './draw'
 import type { Box } from './image'
-import { type Home, homeNear, inside, mountedX, type Spot } from './spot'
+import { type Home, homeNear, inside, levelOn, mountedX, type Spot } from './spot'
 
 /** Marks what `wireHover` looks for: the list's box, each of its rows (a rect
  *  first), and the highlight each row shows. */
@@ -98,7 +98,7 @@ function wireDrag(svg: SVGSVGElement, scale: number, at: Box, takeMouse: (area: 
       panel.setAttribute('transform', `translate(${now.x - at.x} ${now.y - at.y})`)
       for (const shape of panel.querySelectorAll(`[${HOVER.loose}]`)) shape.setAttribute('d', shape.getAttribute(HOVER.loose)!)
       home = homeNear(homes, now.x, at.w, frame, SNAP_RANGE * scale)
-      if (home) ghost.setAttribute('d', outline(mountedX(home, at.w), now.y, at.w, at.h, radius, home.side))
+      if (home) ghost.setAttribute('d', outline(mountedX(home, at.w), levelOn(home, now.y, frame), at.w, at.h, radius, home.side))
       ghost.style.opacity = home ? '1' : '0'
     }
     const end = (e: PointerEvent) => {
@@ -110,8 +110,7 @@ function wireDrag(svg: SVGSVGElement, scale: number, at: Box, takeMouse: (area: 
       // Closed meanwhile: the mouse is the game's again.
       if (svg.isConnected) takeMouse({ ...at, ...now })
       if (now.x === from.x && now.y === from.y) return
-      const y = now.y / frame.height
-      onMove(home ? { edge: home.edge, y } : { x: now.x / frame.width, y })
+      onMove(home ? { edge: home.edge, y: levelOn(home, now.y, frame) / frame.height } : { x: now.x / frame.width, y: now.y / frame.height })
     }
     window.addEventListener('pointermove', move)
     window.addEventListener('pointerup', end)

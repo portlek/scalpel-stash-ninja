@@ -1,6 +1,6 @@
 # Stash Ninja for Scalpel
 
-A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 that puts poe.ninja prices on what is on screen. **One hotkey** (Ctrl+R by default), and the plugin finds out which window is open:
+A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 that puts poe.ninja prices on what is on screen, and the tiers on what the Well of Souls offers. **One hotkey** (Ctrl+R by default), and the plugin finds out which window is open:
 
 | Window | What it shows |
 | --- | --- |
@@ -8,6 +8,7 @@ A [Scalpel](https://github.com/scalpelpoe/scalpel) plugin for Path of Exile 2 th
 | [Ritual window](#ritual-window) ("Favours") | a price on every reward, uniques included, and a list by value |
 | [Runeshape Combinations](#runeshape-combinations) | a price beside every reward of the list |
 | [Currency Exchange](#currency-exchange), picking an item | what each item sells for in another currency, and the best flips |
+| [Well of Souls](#well-of-souls), choosing a modifier | the tier of each choice and what it can roll |
 
 ![The Ritual window with every reward priced, and the box that lists them](docs/example-ritual.v3.webp)
 
@@ -80,6 +81,30 @@ With the list of items open (**I Want** or **I Have**), any category or search:
 
 The rates are poe.ninja's **averages of past trades, not live offers**, which the game does not publish. An order at these rates can wait a long time: for a lot of items far more buyers than sellers queue in the exalted market, and what is on offer right now costs more. Check the ratio in game before you buy. The exchange's gold fee is not included.
 
+## Well of Souls
+
+Reveal the three choices, **point at the item above them** and press the hotkey:
+
+![The three choices for a Molten Shortsword, each with its tier, its roll and the range of that tier; above them the item, its kind and that they are suffixes](docs/example-souls.v1.webp)
+
+- **At the top:** the item, whether the choices are **prefixes or suffixes** (all three always are the same; not said for most uniques), and the kind of item.
+- **Beside each choice:** its tier for that item, gold for T1, and the roll as the plugin read it: check that before you confirm. `T1/T2` means that either fits.
+- **Below it:** what the tier can roll, such as `7–15`, or `min 36–49 · max 54–74` for added damage. A modifier only the Abyss gives has one tier, T1: there the range tells how good the roll is.
+
+For the uniques the Well takes (Heart of the Well, Grip of Kulemak, The Unborn Lich, The Watcher in the Dark, Undying Hate) the label is the roll against the highest one, as `7/8`; `Fixed` has no roll.
+
+**Does the tooltip cover a choice?** The plugin reads the item and asks you to move the cursor off it; the labels come by themselves then. It remembers the item for 90 seconds: read again without its tooltip, the title says `Saved · Molten Shortsword`. An item that cannot have the three choices is not used, but two of the same base look alike, so check the title.
+
+**Not pointing at the item?** Then the tiers are those of every kind of item that can have all three choices. Often that is just one, as the quarterstaff here. Where kinds have other ranges, they are named: `T1 7–15 (One-Handed Sword)`.
+
+![The choices for a quarterstaff read without its tooltip, with the labels dragged to the left of the Well](docs/example-souls-dragged.v1.webp)
+
+**Labels in the way?** Drag them by the top one, all together. Near either side of the Well they snap back beside the choices, as on the left here.
+
+The plugin reads the screen only: it does not copy the item, and it never picks a choice.
+
+This part comes from [Well of Souls for Scalpel](https://github.com/sengokudaikon/scalpel-well-of-souls) by sengokudaikon.
+
 ## Settings
 
 Everything is in the plugin's **Stash Ninja** tab in Scalpel:
@@ -87,7 +112,7 @@ Everything is in the plugin's **Stash Ninja** tab in Scalpel:
 <details>
 <summary>The tab</summary>
 
-![The Stash Ninja tab in Scalpel](docs/settings.v1.webp)
+![The Stash Ninja tab in Scalpel](docs/settings.v2.webp)
 
 </details>
 
@@ -101,7 +126,7 @@ Everything is in the plugin's **Stash Ninja** tab in Scalpel:
 
 Other changes apply the next time you open the overlay.
 
-<sub>The Runeshape Combinations picture is from the game. The other windows are game screenshots with the prices drawn by the plugin itself, as of 28 December 2026 in Conquerors of Wraeclast; what lies outside a cropped screenshot is black.</sub>
+<sub>The Runeshape Combinations picture is from the game. Those of the Well of Souls are game screenshots with the labels drawn by the plugin itself, in place of older ones; the first is put together from two. The other windows are game screenshots with the prices drawn by the plugin, as of 28 December 2026 in Conquerors of Wraeclast. What lies outside a cropped screenshot is black.</sub>
 
 ## Install
 
@@ -133,6 +158,8 @@ Pressing the hotkey takes pictures of the game window. It sends nothing to the g
 
 **Currency Exchange** (`src/exchange/`): the tiles are found by their thin light frames, and tesseract.js reads the names. The rates per currency are the ones behind Scalpel's Price Check, looked up item by item and kept for 10 minutes.
 
+**Well of Souls** (`src/souls/`): the choices are three evenly spaced lines of greenish letters on a dark panel. tesseract.js reads them and, while the cursor is on the item, its tooltip. The modifiers, tiers and rolls of each base are in `src/data/well-mods.json`, those of the uniques in `src/data/well-uniques.json`.
+
 **HDR and other colours** (`src/core/tone.ts`): with HDR on, the capture shows everything several times too bright and clips the rest to white. There is nothing to set for it: the plugin finds how much brighter the picture is and takes that back, in every window. Darker and washed-out pictures work too. What it found is kept and tried first the next time, which makes the reading of a stash faster. What stays unclear gets no price rather than a wrong one.
 
 **Prices** come from the poe.ninja snapshot Scalpel already keeps for Price Check, for the league selected in Scalpel. The labels are drawn on Scalpel's click-through annotation overlay.
@@ -154,6 +181,7 @@ npm install
 npm test                 # logic tests + end-to-end runs on the testdata/ screenshots
 npm run typecheck
 npm run icons            # rebuild src/data/icons.json from the trade site and poe.ninja (Node 23.6+)
+npm run well             # rebuild src/data/well-*.json from Scalpel's mod data and RePoE
 npm run digits           # rebuild src/data/digits.json from the stash screenshots
 npm run install:scalpel  # build and copy into Scalpel's plugins folder, then restart Scalpel
 ```
@@ -161,7 +189,7 @@ npm run install:scalpel  # build and copy into Scalpel's plugins folder, then re
 | Folder | What is in it |
 | --- | --- |
 | `src/core/` | what all windows share: capture, colours, icons and digits, OCR, prices, the box and labels, the hotkey |
-| `src/stash/`, `src/ritual/`, `src/runes/`, `src/exchange/` | one window each: finding, reading and labelling it |
+| `src/stash/`, `src/ritual/`, `src/runes/`, `src/exchange/`, `src/souls/` | one window each: finding, reading and labelling it |
 | `src/panel/` | the plugin's tab in Scalpel |
 | `test/`, `testdata/` | the same folders again |
 
@@ -171,4 +199,4 @@ Re-run `npm run icons` when a league adds items: it reads every softcore league 
 
 ## License
 
-MIT
+MIT. `src/souls/`, `scripts/well/` and `src/data/well-*.json` are based on [Well of Souls for Scalpel](https://github.com/sengokudaikon/scalpel-well-of-souls), © 2027 sengokudaikon, MIT ([license](src/souls/LICENSE)).
