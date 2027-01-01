@@ -29,7 +29,7 @@ const NINJA = 'https://poe.ninja/poe2/api'
 /** The trade site's exchange items, with their PoE CDN icon paths. */
 const STATIC = 'https://www.pathofexile.com/api/trade2/data/static'
 /** The trade API refuses requests without a descriptive user agent. */
-const USER_AGENT = 'scalpel-stash-ninja icon builder (+https://github.com/portlek/scalpel-stash-ninja)'
+const USER_AGENT = 'scalpel-stash-ninja icon builder (+https://github.com/scalpelpoe/scalpel-stash-ninja)'
 /** Trade site categories that are not exchange items worth matching. */
 const STATIC_SKIP = new Set(['Waystones'])
 const CDN = 'https://web.poecdn.com'

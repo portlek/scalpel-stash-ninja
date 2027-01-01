@@ -132,7 +132,7 @@ Other changes apply the next time you open the overlay.
 
 Until it is listed in Scalpel's registry, sideload it:
 
-1. Download `plugin.js` and `manifest.json` from [Releases](https://github.com/portlek/scalpel-stash-ninja/releases).
+1. Download `plugin.js` and `manifest.json` from [Releases](https://github.com/scalpelpoe/scalpel-stash-ninja/releases).
 2. In Scalpel: Settings → Developer → Developer mode → **Load unpacked plugin...**, and pick the folder with both files.
 3. Open a window the plugin knows and press Ctrl+R. If nothing happens, see the hotkey in the **Stash Ninja** tab.
 
@@ -170,9 +170,9 @@ The first run downloads the OCR engine and English data (a few MB) from jsDelivr
 
 ## Something not recognised?
 
-**On Windows, first check "Automatically manage color for apps"** (Windows Settings → System → Display, under "Color management") and turn it **off**. With it on, the plugin may not detect any items, as reported in [#4](https://github.com/portlek/scalpel-stash-ninja/issues/4).
+**On Windows, first check "Automatically manage color for apps"** (Windows Settings → System → Display, under "Color management") and turn it **off**. With it on, the plugin may not detect any items, as reported in [#4](https://github.com/scalpelpoe/scalpel-stash-ninja/issues/4).
 
-If that does not help, please [open an issue](https://github.com/portlek/scalpel-stash-ninja/issues/new?template=not-recognised.yml): the form asks for the picture and the text of **Last reading** in the plugin's tab. To get them, turn on developer mode in Scalpel's settings and press the hotkey again; then press **Copy** or **Save** for the picture, and select the text to copy it. A screenshot can look right where the capture does not. The text includes the game's display settings (resolution, HDR, brightness, upscaling) from its config file, and nothing else of that file.
+If that does not help, please [open an issue](https://github.com/scalpelpoe/scalpel-stash-ninja/issues/new?template=not-recognised.yml): the form asks for the picture and the text of **Last reading** in the plugin's tab. To get them, turn on developer mode in Scalpel's settings and press the hotkey again; then press **Copy** or **Save** for the picture, and select the text to copy it. A screenshot can look right where the capture does not. The text includes the game's display settings (resolution, HDR, brightness, upscaling) from its config file, and nothing else of that file.
 
 ## Development
 
