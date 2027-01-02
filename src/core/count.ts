@@ -44,12 +44,14 @@ export interface Glyphs {
 /** White blobs in the corner of `box` that look like digits, left to right.
  *  `weak`: grow strokes into dimmer pixels too (see INK_WEAK). `white`: the
  *  frame's brightest value (see readCountByTemplates); the brightness thresholds scale
- *  with it. */
-export function findGlyphs(img: Rgba, box: Box, weak = false, white = 255): Glyphs {
+ *  with it. `font`: how large the digits are drawn (TemplateReader.font). */
+export function findGlyphs(img: Rgba, box: Box, weak = false, white = 255, font = 1): Glyphs {
+  const wide = font * box.w
+  const tall = font * box.h
   const ink = (INK * white) / 255
   const inkWeak = (INK_WEAK * white) / 255
-  const cw = Math.max(1, Math.round(box.w * AREA.w))
-  const ch = Math.max(1, Math.round(box.h * AREA.h))
+  const cw = Math.max(1, Math.round(Math.min(box.w, Math.max(box.w, wide) * AREA.w)))
+  const ch = Math.max(1, Math.round(Math.min(box.h, Math.max(box.h, tall) * AREA.h)))
   const at = (x: number, y: number) => {
     const sx = box.x + x
     const sy = box.y + y
@@ -117,7 +119,7 @@ export function findGlyphs(img: Rgba, box: Box, weak = false, white = 255): Glyp
     const h = g.y1 - g.y0 + 1
     const w = g.x1 - g.x0 + 1
     // Digit height is about a quarter of the cell; the outline surrounds it.
-    if (h < 0.15 * box.h || h > 0.36 * box.h || w > 0.3 * box.w) continue
+    if (h < 0.15 * tall || h > 0.36 * tall || w > 0.3 * wide) continue
     if (g.y0 > 0.2 * box.h) continue
     if (edge === 0 || dark / edge < 0.3) continue
     if (strong < STRONG_SHARE * g.pixels.length) continue
@@ -129,7 +131,7 @@ export function findGlyphs(img: Rgba, box: Box, weak = false, white = 255): Glyp
   // them, outlined and white as they are in HDR, is not. (Bottoms can differ:
   // a digit's foot can run into the icon below it.)
   const run: Glyph[] = []
-  const level = Math.max(2, 0.06 * box.h)
+  const level = Math.max(2, 0.06 * tall)
   for (const g of glyphs) {
     if (!run.length) {
       if (g.x0 > 0.25 * box.w) break
@@ -138,7 +140,7 @@ export function findGlyphs(img: Rgba, box: Box, weak = false, white = 255): Glyp
       // Two shapes over each other: one is a piece of the icon. The digit
       // is the one level with the first.
       if (Math.abs(g.y0 - run[0].y0) < Math.abs(run[run.length - 1].y0 - run[0].y0)) run[run.length - 1] = g
-    } else if (g.x0 - run[run.length - 1].x1 <= 0.09 * box.w && Math.abs(g.y0 - run[0].y0) <= level) run.push(g)
+    } else if (g.x0 - run[run.length - 1].x1 <= 0.09 * wide && Math.abs(g.y0 - run[0].y0) <= level) run.push(g)
     else break
   }
   return { glyphs: run, cw }
@@ -242,7 +244,7 @@ export function readCountByTemplates(img: Rgba, box: Box, reader: TemplateReader
   for (const level of LEVELS) {
     const ink = white * level
     for (const weak of [false, true]) {
-      const found = findGlyphs(img, box, weak, ink)
+      const found = findGlyphs(img, box, weak, ink, reader.font)
       // A clear reading can only be bettered by one with more digits.
       if (best?.sure && found.glyphs.length <= best.found.glyphs.length) continue
       const r = readShapes(img, box, reader, found, ink)
@@ -250,6 +252,36 @@ export function readCountByTemplates(img: Rgba, box: Box, reader: TemplateReader
     }
   }
   return best ?? { count: 1, sure: true, found: { glyphs: [], cw: 1 } }
+}
+
+/** Sizes of the game's font tried: the player sets it. */
+const FONTS = [0.8, 0.86, 0.93, 1.08, 1.16, 1.25, 1.35, 1.46, 1.57, 1.7, 1.85]
+/** Another size than the default one has to look this many times more like
+ *  numbers: a blurred frame leaves them close. */
+const CLEARLY = 1.15
+/** Cells whose stack sizes tell the size of the font. */
+const TELLING = 14
+
+/** `reader` at the size the stack sizes in `boxes` are drawn: the one they look
+ *  the most like numbers at. At another one, digits pass for others (20 for 21)
+ *  or for none. */
+export function fitFont(img: Rgba, boxes: Box[], reader: TemplateReader, white = 255): TemplateReader {
+  const step = Math.max(1, boxes.length / TELLING)
+  const some = boxes.filter((_, i) => Math.floor(i / step) !== Math.floor((i - 1) / step))
+  const look = (font: number) => {
+    const rough = reader.atFont(font, true)
+    let evidence = 0
+    for (const box of some) {
+      const read = [1, 0.74].map((level) => readShapes(img, box, rough, findGlyphs(img, box, false, white * level, font), white * level)?.evidence ?? 0)
+      evidence += Math.max(0, ...read)
+    }
+    return { font, evidence }
+  }
+  const usual = look(1)
+  // A few sizes apart tell whether it is the default one, as it is for most.
+  if (usual.evidence && [0.86, 1.08, 1.25, 1.46, 1.7].every((font) => look(font).evidence <= usual.evidence)) return reader.atFont(1)
+  const best = FONTS.map(look).reduce((a, b) => (b.evidence > a.evidence ? b : a), usual)
+  return reader.atFont(best.evidence > CLEARLY * usual.evidence ? best.font : 1)
 }
 
 /** The number the shapes in `found` are, or null when there are none. */

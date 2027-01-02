@@ -1,6 +1,6 @@
 /** From a game frame to priced stash items. */
 
-import { readCountByTemplates } from '../core/count'
+import { fitFont, readCountByTemplates } from '../core/count'
 import type { TemplateReader } from '../core/digits'
 import type { Box, Rgba } from '../core/image'
 import type { PriceBook } from '../core/prices'
@@ -70,13 +70,15 @@ export async function analyze(
   // Each box is compared with the icons once (see identify): this costs nothing.
   const slots = confirmed(boxes.map((box) => ({ holds: box.holds, id: identify(picture, box, cell, icons) })))
   if (slots) log.push('a tab whose slots are known')
+  const reader = fitFont(img, boxes, templates, white)
+  if (reader.font !== 1) log.push(`stack sizes ${reader.font} times as large`)
   const readItem = async (box: Cell): Promise<StashItem> => {
     const id = identify(picture, box, cell, icons)
     const expected = slots && box.holds ? bySlot(id, box.holds) : null
     const group = expected ?? id.group
     const base = { box, best: id.best, second: id.second, apart: id.apart, nearest: id.nearest.names.join(' / ') }
     if (!group) return { ...base, status: 'unknown', names: [], count: 1, each: null, total: null }
-    const { count } = readCountByTemplates(img, box, templates, white)
+    const { count } = readCountByTemplates(img, box, reader, white)
     // Greater and Perfect currency share the base icon: the tier mark tells them apart.
     const names = byTier(group.names, group.names.length > 1 ? tierMarks(img, id.at, white) : 0)
     const values = names.map((n) => book.value(n)).filter((v): v is number => v !== null)

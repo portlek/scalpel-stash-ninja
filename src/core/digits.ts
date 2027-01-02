@@ -100,17 +100,35 @@ function resample(t: DigitTemplate, s: number): Sized {
   return { digit: t.digit, scale: s, w, h, ink, ring, inkSum, ringSum }
 }
 
-/** The templates of a set, resampled for frames of one height. */
+/** The templates of a set, resampled for frames of one height and for one size
+ *  of the game's font. */
 export class TemplateReader {
   private readonly sized: Sized[]
   private readonly maxW: number
   private readonly maxH: number
+  private readonly others = new Map<string, TemplateReader>()
 
-  constructor(set: TemplateSet, height: number) {
-    const base = height / set.height
-    this.sized = SCALES.flatMap((k) => set.templates.map((t) => resample(t, base * k)))
+  constructor(
+    private readonly set: TemplateSet,
+    private readonly height: number,
+    /** How large the game draws the digits, against the templates. */
+    readonly font = 1,
+    scales: readonly number[] = SCALES,
+  ) {
+    const base = (height / set.height) * font
+    this.sized = scales.flatMap((k) => set.templates.map((t) => resample(t, base * k)))
     this.maxW = Math.max(...this.sized.map((t) => t.w))
     this.maxH = Math.max(...this.sized.map((t) => t.h))
+  }
+
+  /** The same templates at another size of the font; `rough`: at that size
+   *  alone, which takes a quarter of the time to compare. */
+  atFont(font: number, rough = false): TemplateReader {
+    if (font === this.font && !rough) return this
+    const key = `${font} ${rough}`
+    let other = this.others.get(key)
+    if (!other) this.others.set(key, (other = new TemplateReader(this.set, this.height, font, rough ? [1] : SCALES)))
+    return other
   }
 
   /**
