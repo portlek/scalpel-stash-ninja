@@ -5,7 +5,6 @@
  * does, and says whether a change helps everywhere or only where it was tried.
  */
 import { appendFileSync, readFileSync } from 'node:fs'
-import sharp from 'sharp'
 import { expect, it } from 'vitest'
 import type { Rgba } from '../../src/core/image'
 import { priceBook } from '../../src/core/prices'
@@ -13,30 +12,12 @@ import { applyCurve } from '../../src/core/tone'
 import { digitTemplates, stashIcons } from '../../src/data'
 import { analyze } from '../../src/stash/analyze'
 import { findPanels } from '../../src/stash/panels'
-import { asSharp, prices, SHIFTS, stashFrame } from '../support'
+import { prices, SHIFTS, stashFrame } from '../support'
+import { between, jpeg, resized } from './displays'
 
 /** The items of each tab at 1440p: the middle of the cell, and the name. */
 type Truth = Record<string, [x: number, y: number, name: string][]>
 const truth = JSON.parse(readFileSync('testdata/robust.json', 'utf-8')) as Truth
-
-const rgba = (data: Buffer, width: number, height: number): Rgba => ({ width, height, data: new Uint8ClampedArray(data) })
-
-async function resized(img: Rgba, height: number, kernel: 'lanczos3' | 'mitchell' | 'linear'): Promise<Rgba> {
-  const width = Math.round((img.width * height) / img.height)
-  return rgba(await asSharp(img).resize({ width, height, kernel: kernel as never, fit: 'fill' }).raw().toBuffer(), width, height)
-}
-
-/** `img` moved by part of a px, each px a mix of two, as some captures are. */
-function between(img: Rgba, by: number): Rgba {
-  const data = img.data.slice()
-  for (let o = 0; o < data.length - 4; o++) data[o] = img.data[o] * (1 - by) + img.data[o + 4] * by
-  return { ...img, data }
-}
-
-const jpeg = async (img: Rgba, quality: number) => {
-  const file = await asSharp(img).removeAlpha().jpeg({ quality }).toBuffer()
-  return rgba(await sharp(file).ensureAlpha().raw().toBuffer(), img.width, img.height)
-}
 
 const DISPLAYS: Record<string, (img: Rgba) => Promise<Rgba>> = {
   '1440p': async (img) => img,
