@@ -3,7 +3,7 @@
 
 import { type IconFile, isUnique } from '../core/icons'
 import type { Box, Rgba } from '../core/image'
-import { BESIDE_MARK, between, coarse, differences, distance, fromBase64, signature } from '../core/signature'
+import { BESIDE_MARK, belowNumber, between, coarse, differences, distance, fromBase64, SIG, signature } from '../core/signature'
 import { slotTint, tinter } from './hdr'
 import { inTiers, tierMarks } from './tier'
 
@@ -69,6 +69,12 @@ export const CLIPPED = { distance: 40, ratio: 1.5, apart: 1.5 }
  *  for Perfect essences, which stand apart from the rest. With the right icon
  *  left out, items of another kind lie at 40 and up. */
 export const HDR = { near: 30, rival: 0.4, far: 42, farRatio: 1.15, farRival: 0.3 }
+/** Where a cell matches no icon, the number on it may cover more of it than the
+ *  corner that is skipped: then the icon is looked for below it, down from these
+ *  shares of its height. Above, this share of the pixels must look as under a
+ *  number: no brighter than the icon, or grey as the digits; and of those the
+ *  icon is bright in, this share less than half as bright: under the box. */
+const COVERED = { from: [0.5, 0.62].map(belowNumber), share: 0.9, bright: 90, box: 0.35 }
 /** Icons refined with small shifts after the first pass. */
 const SHORTLIST = 6
 const SHORTLIST_HDR = 10
@@ -151,9 +157,9 @@ function match(img: Rgba, box: Box, cell: number, icons: IconGroup[]): Identifie
 
   const base = signature(img, ix, iy, iw, ih)
   const gain = candidates[0].gain
-  const nearest = (from: IconGroup[], n: number) =>
+  const nearest = (from: IconGroup[], n: number, mask?: readonly boolean[]) =>
     from
-      .map((g) => ({ g, d: distance(base, g.sig) }))
+      .map((g) => ({ g, d: distance(base, g.sig, mask) }))
       .sort((a, b) => a.d - b.d)
       .slice(0, n)
   let shortlist = nearest(candidates, gain ? PRESELECT_HDR : SHORTLIST)
@@ -173,8 +179,8 @@ function match(img: Rgba, box: Box, cell: number, icons: IconGroup[]): Identifie
   for (let dy = -ry; dy <= ry; dy++) {
     for (let dx = -rx; dx <= rx; dx++) sigs.push({ sig: dx || dy ? signature(img, ix + dx, iy + dy, iw, ih) : base, dx, dy })
   }
-  const score = (mask?: readonly boolean[]) =>
-    shortlist
+  const score = (mask?: readonly boolean[], from = shortlist) =>
+    from
       .map(({ g }) => {
         let d = Infinity
         let at = sigs[0]
@@ -197,18 +203,59 @@ function match(img: Rgba, box: Box, cell: number, icons: IconGroup[]): Identifie
   }
   const best = scored[0]
   const second = scored[1]?.d ?? Infinity
-  // Against each close runner-up, on the pixels the two icons differ in.
-  let apart = Infinity
-  for (const other of scored.slice(1)) {
-    if (other.d >= best.d * CLEAR.ratio) continue
-    const mask = differences(best.g.sig, other.g.sig, LOOKALIKE.share, beside)
-    const near = distance(best.at.sig, best.g.sig, mask)
-    apart = Math.min(apart, near > 0 ? distance(best.at.sig, other.g.sig, mask) / near : Infinity)
-  }
+  const apart = apartness(scored, beside)
   const at = { x: ix + best.at.dx, y: iy + best.at.dy, w: iw, h: ih }
   if (gain) {
     const rivals = scored.slice(1).map(({ g }) => ({ g, t: between(best.at.sig, best.g.sig, g.sig) }))
     return { group: acceptedHdr(best.g, best.d, second, rivals), best: best.d, second, apart, nearest: best.g, at, ranked: scored }
   }
-  return { group: accepted(best.d, second, apart, best.g.clipped) ? best.g : null, best: best.d, second, apart, nearest: best.g, at, ranked: scored }
+  const found = { group: accepted(best.d, second, apart, best.g.clipped) ? best.g : null, best: best.d, second, apart, nearest: best.g, at, ranked: scored }
+  if (found.group || w > 1 || h > 1) return found
+  for (const mask of COVERED.from) {
+    const below = score(mask, nearest(candidates, SHORTLIST, mask))
+    const [top, next] = below
+    const clear = apartness(below, mask)
+    if (!accepted(top.d, next?.d ?? Infinity, clear, top.g.clipped) || !covered(top.at.sig, top.g.sig, mask)) continue
+    return { group: top.g, best: top.d, second: next?.d ?? Infinity, apart: clear, nearest: top.g, at: { x: ix + top.at.dx, y: iy + top.at.dy, w: iw, h: ih }, ranked: below }
+  }
+  return found
+}
+
+interface Scored {
+  g: IconGroup
+  d: number
+  at: { sig: Uint8Array }
+}
+
+/** How much nearer the first of `scored` is than each close runner-up, on the
+ *  pixels of `mask` the two icons differ in. */
+function apartness([best, ...others]: Scored[], mask?: readonly boolean[]): number {
+  let apart = Infinity
+  for (const other of others) {
+    if (other.d >= best.d * CLEAR.ratio) continue
+    const where = differences(best.g.sig, other.g.sig, LOOKALIKE.share, mask)
+    const near = distance(best.at.sig, best.g.sig, where)
+    apart = Math.min(apart, near > 0 ? distance(best.at.sig, other.g.sig, where) / near : Infinity)
+  }
+  return apart
+}
+
+/** Whether the part of `icon` above the pixels of `mask` is under a number in
+ *  `sig` (see COVERED). */
+function covered(sig: Uint8Array, icon: Uint8Array, mask: readonly boolean[]): boolean {
+  let n = 0
+  let all = 0
+  let bright = 0
+  let dark = 0
+  for (let k = 0; k < mask.length && !mask[k]; k++) {
+    const light = (s: Uint8Array) => s[k * 3] + s[k * 3 + 1] + s[k * 3 + 2]
+    const spread = Math.max(sig[k * 3], sig[k * 3 + 1], sig[k * 3 + 2]) - Math.min(sig[k * 3], sig[k * 3 + 1], sig[k * 3 + 2])
+    all++
+    if (light(icon) >= COVERED.bright) {
+      bright++
+      if (light(sig) < light(icon) / 2) dark++
+    }
+    if (light(sig) <= light(icon) + 30 || (spread < 24 && k % SIG < SIG * 0.95)) n++
+  }
+  return n >= COVERED.share * all && dark > 0 && dark >= COVERED.box * bright
 }

@@ -175,6 +175,12 @@ export const BESIDE_MARK: readonly boolean[] = Array.from({ length: SIG * SIG },
   return compared(i, j) && !(i >= SIG * 0.54 && j >= SIG * 0.54)
 })
 
+/** The pixels compared where a large stack size covers the top of the icon, down
+ *  to `share` of its height: the game draws a dark box behind it, and both grow
+ *  with the size of its font, which the player sets. */
+export const belowNumber = (share: number): readonly boolean[] =>
+  Array.from({ length: SIG * SIG }, (_, k) => compared(k % SIG, Math.floor(k / SIG)) && Math.floor(k / SIG) >= SIG * share)
+
 /** Weight of colour (hue) differences against brightness differences. Many
  *  exchange items share a shape and differ only in colour (essences, runes),
  *  so colour counts double. */
