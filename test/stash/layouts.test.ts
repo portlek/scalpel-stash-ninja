@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyCurve } from '../../src/core/tone'
 import { stashIcons } from '../../src/data'
+import layoutFile from '../../src/data/layouts.json'
 import type { Identified } from '../../src/stash/identify'
 import { bySlot, confirmed } from '../../src/stash/layouts'
 import { findPanels } from '../../src/stash/panels'
@@ -62,6 +63,19 @@ describe('the slots of a known tab', () => {
       expect(findPanels(applyCurve(img, SHIFTS.dark), icons, false).stash.items.length, tab).toBe(findPanels(img, icons, false).stash.items.length)
     }
   }, 30_000)
+
+  it('hold glowing items in a frame that makes their background next to black', async () => {
+    // A user's Atziri's Soul Cores had no box: their glow reddens what shows of the background.
+    for (const tab of ['soulcore-tab', 'runes-tab-live-2', 'runes-tab-live']) {
+      const img = await stashFrame(tab)
+      expect(findPanels(applyCurve(img, SHIFTS['high gamma']), icons, false).stash.items.length, tab).toBe(findPanels(img, icons, false).stash.items.length)
+    }
+  }, 30_000)
+
+  it('include the empty ones of a capture', () => {
+    const slots = (name: string) => layoutFile.layouts.find((l) => l.name === name)!.slots.length
+    expect(['runes', 'ancient runes', 'idols', 'delirium', 'catalysts', 'ritual', 'expedition', 'abyss'].map(slots)).toEqual([67, 61, 31, 32, 28, 32, 29, 21])
+  })
 
   it('are not seen in a normal tab', async () => {
     expect(held(findPanels(await stashFrame('regular-tab-live'), icons, false))).toBe(0)

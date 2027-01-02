@@ -10,8 +10,10 @@
  */
 
 import type { Box, Rgba } from '../core/image'
+import { compared, SIG, signature } from '../core/signature'
 import type { Ui } from '../core/spot'
 import { isItemBg, type Navy } from '../core/tone'
+import { stashIcons } from '../data'
 import type { IconGroup, Identified } from './identify'
 
 /** Top-left corner at 1440p, in a tab inside a folder, and the item it is for
@@ -50,7 +52,66 @@ const OFF = 5
  *  ends 0.13 of the slot short of them. */
 const FILLED = { navy: 0.03, edge: 0.08, sides: 2 }
 
-/** Whether the slot at `b` holds an item. */
+/** An empty slot shows its item's picture, too, but dim. A picture that agrees
+ *  this much (-1 to 1) with the item's is that item, and lies there from this
+ *  share of its contrast up. In six captures in other colours (testdata/), full slots
+ *  have 0.72 of it and more, empty ones 0.35 and less. */
+const PICTURE = { agree: 0.7, contrast: 0.5 }
+
+const ALL = Array.from({ length: SIG * SIG }, (_, k) => k)
+const COMPARED = ALL.filter((k) => compared(k % SIG, Math.floor(k / SIG)))
+
+/** The brightness and the colours of a signature's `pixels`, each less its
+ *  mean: how dim a picture is changes the length of this vector only. */
+export function shape(sig: Uint8Array, pixels: readonly number[] = COMPARED): Float32Array {
+  const n = pixels.length
+  const v = new Float32Array(n * 3)
+  pixels.forEach((k, i) => {
+    const r = sig[k * 3]
+    const g = sig[k * 3 + 1]
+    const b = sig[k * 3 + 2]
+    v[i] = r + g + b
+    v[n + i] = 2 * (r - g)
+    v[2 * n + i] = r + g - 2 * b
+  })
+  for (let ch = 0; ch < 3; ch++) {
+    const part = v.subarray(ch * n, (ch + 1) * n)
+    const mean = part.reduce((a, b) => a + b, 0) / n
+    for (let i = 0; i < n; i++) part[i] -= mean
+  }
+  return v
+}
+
+export const dot = (a: Float32Array, b: Float32Array): number => {
+  let sum = 0
+  for (let i = 0; i < a.length; i++) sum += a[i] * b[i]
+  return sum
+}
+
+const shapes = new Map<string, Float32Array | null>()
+
+function shapeOf(name: string): Float32Array | null {
+  let v = shapes.get(name)
+  if (v === undefined) {
+    const icon = stashIcons().find((g) => g.w === 1 && g.h === 1 && g.names.includes(name))
+    shapes.set(name, (v = icon ? shape(icon.sig) : null))
+  }
+  return v
+}
+
+/** Whether the slot at `b` shows the item it is for: there, or dim as in an
+ *  empty slot. Null when the picture is another one. */
+function pictured(img: Rgba, b: Box, holds: string | null): 'item' | 'empty' | null {
+  const icon = holds && shapeOf(holds)
+  if (!icon) return null
+  const seen = shape(signature(img, b.x, b.y, b.w, b.h))
+  const along = dot(seen, icon)
+  const length = dot(icon, icon)
+  if (along < PICTURE.agree * Math.sqrt(dot(seen, seen) * length)) return null
+  return along >= PICTURE.contrast * length ? 'item' : 'empty'
+}
+
+/** Whether the slot at `b` holds an item, by its background. */
 function filled(img: Rgba, b: Box, navy: Navy): boolean {
   let n = 0
   let x0 = b.w
@@ -85,7 +146,7 @@ export function fitLayout<P extends Box & { n: number }>(
   ui: Ui = 'mouse',
 ): { cells: Cell[]; size: number; rest: P[] } | null {
   const k = img.height / 1440
-  let best: { share: number; layout: Layout; at: Box[] } | null = null
+  const fits: { share: number; layout: Layout; at: Box[] }[] = []
   for (const layout of layouts) {
     const size = Math.round(layout.size * k)
     const told = pieces.filter((p) => p.n >= PIECE * size * size)
@@ -105,20 +166,24 @@ export function fitLayout<P extends Box & { n: number }>(
         used.add(slot)
       }
       const share = held / all
-      if (used.size >= FITS.slots && share >= FITS.share && (!best || share > best.share)) best = { share, layout, at }
+      if (used.size >= FITS.slots && share >= FITS.share) fits.push({ share, layout, at })
     }
   }
-  if (!best) return null
-  const { layout, at } = best
+  if (!fits.length) return null
+  // Pages of two leagues differ in a row or two: the one whose slots show what
+  // they are for, full or empty.
+  const onFrame = (b: Box) => b.x >= 0 && b.y >= 0 && b.x + b.w <= img.width && b.y + b.h <= img.height
+  const told = fits.map((f) => ({ ...f, shows: f.at.map((b, i) => (onFrame(b) ? pictured(img, b, f.layout.slots[i][2]) : null)) }))
+  const agree = (f: (typeof told)[number]) => f.share + f.shows.filter(Boolean).length / f.shows.length
+  const { layout, at, shows } = told.reduce((a, b) => (agree(b) > agree(a) ? b : a))
   const size = at[0].w
   const rest = pieces.filter((p) => !at.some((b) => inside(p, b, OFF * k)))
   // A league has moved this slot when background lies across its edge.
   const moved = (b: Box) => rest.some((p) => p.n >= PIECE * size * size && p.x < b.x + b.w - OFF * k && p.x + p.w > b.x + OFF * k && p.y < b.y + b.h - OFF * k && p.y + p.h > b.y + OFF * k)
   const cells = at.flatMap((box, i): Cell[] => {
-    if (moved(box)) return []
-    if (box.x < 0 || box.y < 0 || box.x + box.w > img.width || box.y + box.h > img.height || !filled(img, box, navy)) return []
+    const full = shows[i] ? shows[i] === 'item' : onFrame(box) && !moved(box) && filled(img, box, navy)
     const holds = layout.slots[i][2]
-    return [holds ? { ...box, holds } : box]
+    return full ? [holds ? { ...box, holds } : box] : []
   })
   return { cells, size, rest }
 }
